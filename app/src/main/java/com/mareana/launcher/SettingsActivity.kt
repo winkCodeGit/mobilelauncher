@@ -33,6 +33,10 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
@@ -77,7 +81,7 @@ class SettingsActivity : AppCompatActivity() {
         val shapeGroup = RadioGroup(this)
         IconShape.values().forEach { sh ->
             shapeGroup.addView(RadioButton(this).apply {
-                id = View.generateViewId(); tag = sh; text = sh.label
+                id = View.generateViewId(); tag = sh; text = sh.label; setTextColor(Color.parseColor("#1A1C21"))
                 isChecked = sh == prefs.iconShape
                 setPadding(dp(4), dp(8), 0, dp(8))
             })
@@ -93,6 +97,7 @@ class SettingsActivity : AppCompatActivity() {
                 id = View.generateViewId()
                 tag = s
                 text = "${s.label}\n${s.description}"
+                setTextColor(Color.parseColor("#1A1C21"))
                 isChecked = s == prefs.style
                 setPadding(dp(4), dp(8), 0, dp(8))
             })
@@ -112,6 +117,7 @@ class SettingsActivity : AppCompatActivity() {
                 id = View.generateViewId()
                 tag = t
                 text = t.label
+                setTextColor(Color.parseColor("#1A1C21"))
                 isChecked = t == prefs.theme
                 setPadding(dp(4), dp(8), 0, dp(8))
             })
@@ -124,6 +130,7 @@ class SettingsActivity : AppCompatActivity() {
         // Clock toggle
         content.addView(Switch(this).apply {
             text = "Show clock on home"
+            setTextColor(Color.parseColor("#1A1C21"))
             isChecked = prefs.showClock
             setPadding(0, dp(16), 0, dp(16))
             setOnCheckedChangeListener { _: CompoundButton, checked: Boolean -> prefs.showClock = checked }

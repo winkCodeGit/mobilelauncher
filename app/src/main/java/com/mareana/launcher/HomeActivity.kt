@@ -35,6 +35,7 @@ class HomeActivity : AppCompatActivity() {
     private var adapter: AppAdapter? = null
     private var query = ""
     private var showAllInDock = false
+    private var showDrawer = false
     private var toggleButton: Button? = null
 
     private val packageReceiver = object : BroadcastReceiver() {
@@ -48,9 +49,10 @@ class HomeActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             // A launcher has nowhere to go "back" to; use back to close search / all-apps instead.
             override fun handleOnBackPressed() {
-                if (query.isNotEmpty() || showAllInDock) {
+                if (query.isNotEmpty() || showAllInDock || showDrawer) {
                     query = ""
                     showAllInDock = false
+                    showDrawer = false
                     render()
                 }
             }
@@ -78,6 +80,7 @@ class HomeActivity : AppCompatActivity() {
         // Re-read prefs so a style/theme chosen in Settings is applied immediately.
         query = ""
         showAllInDock = false
+        showDrawer = false
         render()
         loadApps()
     }
@@ -87,6 +90,7 @@ class HomeActivity : AppCompatActivity() {
         // Home button pressed while already on home: reset the view.
         query = ""
         showAllInDock = false
+        showDrawer = false
         render()
     }
 
@@ -113,6 +117,7 @@ class HomeActivity : AppCompatActivity() {
     private fun render() {
         val c = colors()
         val style = prefs.style
+        if (style == LauncherStyle.SOFT_WIDGETS && !showDrawer) { renderSoft(); return }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -130,7 +135,7 @@ class HomeActivity : AppCompatActivity() {
         }
 
         // Clock
-        if (prefs.showClock && style != LauncherStyle.MINIMAL) {
+        if (prefs.showClock && style != LauncherStyle.MINIMAL && style != LauncherStyle.SOFT_WIDGETS) {
             root.addView(TextClock(this).apply {
                 format12Hour = "h:mm"; format24Hour = "HH:mm"
                 textSize = 48f; setTextColor(c.text)
@@ -185,7 +190,7 @@ class HomeActivity : AppCompatActivity() {
 
         // App list
         val (mode, iconDp, columns) = when (style) {
-            LauncherStyle.CLASSIC_GRID, LauncherStyle.DOCK -> Triple(ItemMode.ICON_LABEL, 52, 4)
+            LauncherStyle.CLASSIC_GRID, LauncherStyle.DOCK, LauncherStyle.SOFT_WIDGETS -> Triple(ItemMode.ICON_LABEL, 52, 4)
             LauncherStyle.BIG_ICONS -> Triple(ItemMode.ICON_LABEL, 76, 3)
             LauncherStyle.COMPACT_GRID -> Triple(ItemMode.ICON_ONLY, 40, 6)
             LauncherStyle.LIST -> Triple(ItemMode.ICON_LABEL_ROW, 44, 1)
@@ -203,6 +208,29 @@ class HomeActivity : AppCompatActivity() {
 
         setContentView(root)
         refreshList()
+    }
+
+    private fun renderSoft() {
+        val dark = prefs.theme == LauncherTheme.DARK || prefs.theme == LauncherTheme.AMOLED
+        val pal = if (dark) SoftPalette.DARK else SoftPalette.LIGHT
+        val view = SoftHome(this, pal, object : SoftHome.Actions {
+            override fun openDrawer() { showDrawer = true; render() }
+            override fun openSettings() { startActivity(Intent(this@HomeActivity, SettingsActivity::class.java)) }
+            override fun start(intent: Intent) {
+                runCatching { startActivity(intent) }
+                    .onFailure { Toast.makeText(this@HomeActivity, "App not available", Toast.LENGTH_SHORT).show() }
+            }
+        }).build()
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        setContentView(view)
     }
 
     private fun updateToggleLabel() {

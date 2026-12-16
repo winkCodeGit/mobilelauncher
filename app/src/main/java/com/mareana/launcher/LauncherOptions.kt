@@ -4,6 +4,7 @@ import android.content.Context
 
 /** Every layout the user can choose from in Settings. Add a new entry here to add a new option. */
 enum class LauncherStyle(val label: String, val description: String) {
+    SOFT_WIDGETS("Soft Widgets", "Soft 3D home: big clock, day progress, calendar, battery, analog clock and shortcuts"),
     CLASSIC_GRID("Classic Grid", "4 columns, icons with names, clock on top"),
     BIG_ICONS("Big Icons", "3 columns of large icons, easy to tap"),
     COMPACT_GRID("Compact Grid", "6 columns of small icons, no names - fits the most apps"),
@@ -32,6 +33,8 @@ enum class PhoneTheme(
     val wallTop: Long,
     val wallBottom: Long
 ) {
+    SOFT_LIGHT("Soft Light", LauncherStyle.SOFT_WIDGETS, LauncherTheme.LIGHT, IconShape.SQUIRCLE, 0xFFECEEF2, 0xFFDADDE4),
+    SOFT_DARK("Soft Dark", LauncherStyle.SOFT_WIDGETS, LauncherTheme.DARK, IconShape.SQUIRCLE, 0xFF2A2D35, 0xFF1B1D23),
     OCEAN("Ocean", LauncherStyle.CLASSIC_GRID, LauncherTheme.WALLPAPER, IconShape.CIRCLE, 0xFF0A2F50, 0xFF40A9FF),
     SUNSET("Sunset", LauncherStyle.BIG_ICONS, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF5B247A, 0xFFFF8A4C),
     FOREST("Forest", LauncherStyle.LIST, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF0B3D2E, 0xFF52B788),
@@ -45,11 +48,11 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
 
     var style: LauncherStyle
-        get() = runCatching { LauncherStyle.valueOf(sp.getString("style", "")!!) }.getOrDefault(LauncherStyle.CLASSIC_GRID)
+        get() = runCatching { LauncherStyle.valueOf(sp.getString("style", "")!!) }.getOrDefault(LauncherStyle.SOFT_WIDGETS)
         set(v) = sp.edit().putString("style", v.name).apply()
 
     var theme: LauncherTheme
-        get() = runCatching { LauncherTheme.valueOf(sp.getString("theme", "")!!) }.getOrDefault(LauncherTheme.WALLPAPER)
+        get() = runCatching { LauncherTheme.valueOf(sp.getString("theme", "")!!) }.getOrDefault(LauncherTheme.LIGHT)
         set(v) = sp.edit().putString("theme", v.name).apply()
 
     var iconShape: IconShape
