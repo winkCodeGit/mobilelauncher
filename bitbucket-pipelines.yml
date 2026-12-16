@@ -1,0 +1,52 @@
+# Bitbucket Pipelines: builds the launcher APK automatically on every push.
+# Enable once: Repository settings -> Pipelines -> Settings -> Enable Pipelines.
+image: mingc/android-build-box:latest   # JDK 17 + Android SDK + build tools preinstalled
+
+definitions:
+  caches:
+    gradle-wrapper: ~/.gradle/wrapper
+  steps:
+    - step: &build-debug
+        name: Build debug APK
+        caches:
+          - gradle
+          - gradle-wrapper
+        script:
+          - chmod +x ./gradlew
+          - ./gradlew --no-daemon assembleDebug
+          - mkdir -p dist
+          - cp app/build/outputs/apk/debug/app-debug.apk "dist/mareana-launcher-debug-${BITBUCKET_BUILD_NUMBER}.apk"
+          # Optional: publish to the repo's Downloads page so the APK never expires.
+          # Needs repository variable BB_AUTH_STRING = "username:app_password" (secured).
+          - |
+            if [ -n "$BB_AUTH_STRING" ]; then
+              curl -sS -X POST --user "$BB_AUTH_STRING" \
+                "https://api.bitbucket.org/2.0/repositories/${BITBUCKET_REPO_FULL_NAME}/downloads" \
+                --form files=@"dist/mareana-launcher-debug-${BITBUCKET_BUILD_NUMBER}.apk"
+            fi
+        artifacts:
+          - dist/*.apk
+
+pipelines:
+  # Every push to any branch -> debug APK (download from the pipeline's "Artifacts" tab)
+  default:
+    - step: *build-debug
+
+  # Tag a release (e.g. git tag v1.0 && git push --tags) -> signed release APK
+  tags:
+    'v*':
+      - step:
+          name: Build signed release APK
+          caches:
+            - gradle
+            - gradle-wrapper
+          script:
+            - chmod +x ./gradlew
+            # Repository variables (secured): KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+            - echo "$KEYSTORE_BASE64" | base64 -d > "$BITBUCKET_CLONE_DIR/release.jks"
+            - export KEYSTORE_PATH="$BITBUCKET_CLONE_DIR/release.jks"
+            - ./gradlew --no-daemon assembleRelease
+            - mkdir -p dist
+            - cp app/build/outputs/apk/release/*.apk "dist/mareana-launcher-${BITBUCKET_TAG}.apk"
+          artifacts:
+            - dist/*.apk
