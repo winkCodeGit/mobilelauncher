@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Mareana Launcher</string>
     <string name="settings_title">Launcher Settings</string>
+    <string name="wp_soft">Soft Widgets (live)</string>
+    <string name="wp_aurora">Aurora Dial (live)</string>
+    <string name="wp_split">Split (live)</string>
+    <string name="wp_avengers">Avengers (live)</string>
+    <string name="wallpaper_soft_desc">Soft 3D home screen with astronaut, wave and clock</string>
+    <string name="wallpaper_aurora_desc">Drifting aurora colours with a spinning app dial</string>
+    <string name="wallpaper_split_desc">Two-tone split with emblem and analog clock</string>
+    <string name="wallpaper_avengers_desc">Hero themes: Iron, Shield, Storm, Rage, Vibranium</string>
 </resources>

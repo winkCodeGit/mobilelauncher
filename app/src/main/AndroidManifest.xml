@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
     <!-- Needed to list installed apps on Android 11+ -->
     <queries>
         <intent>
@@ -42,5 +44,53 @@
             android:exported="false"
             android:label="@string/settings_title"
             android:theme="@style/Theme.Launcher.Settings" />
+
+        <service
+            android:name=".SoftWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_soft"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_soft" />
+        </service>
+        <activity android:name=".SoftWallpaperSettings" android:exported="true" android:theme="@style/Theme.Launcher.Settings" android:label="@string/wp_soft" />
+
+        <service
+            android:name=".AuroraWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_aurora"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_aurora" />
+        </service>
+        <activity android:name=".AuroraWallpaperSettings" android:exported="true" android:theme="@style/Theme.Launcher.Settings" android:label="@string/wp_aurora" />
+
+        <service
+            android:name=".SplitWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_split"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_split" />
+        </service>
+        <activity android:name=".SplitWallpaperSettings" android:exported="true" android:theme="@style/Theme.Launcher.Settings" android:label="@string/wp_split" />
+
+        <service
+            android:name=".AvengersWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_avengers"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_avengers" />
+        </service>
+        <activity android:name=".AvengersWallpaperSettings" android:exported="true" android:theme="@style/Theme.Launcher.Settings" android:label="@string/wp_avengers" />
     </application>
 </manifest>

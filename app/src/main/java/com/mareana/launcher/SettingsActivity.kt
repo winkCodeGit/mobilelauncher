@@ -52,6 +52,17 @@ class SettingsActivity : AppCompatActivity() {
         content.addView(title("Launcher Settings", 22f))
         content.addView(sub("Choose a ready-made phone theme, or mix your own layout, theme and icon shape below. Changes apply when you go back Home."))
 
+        // Live wallpapers (one per HTML design, each with several themes)
+        content.addView(title("Live wallpapers", 16f))
+        content.addView(sub("Animated wallpapers that also work on the lock screen. Pick a design, choose a theme, then apply."))
+        WallDesign.values().forEach { d ->
+            content.addView(Button(this).apply {
+                text = "${d.title} - ${d.themes.size} themes"
+                isAllCaps = false
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, d.settingsClass)) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
+        }
+
         // Soft Widgets themes (home screen + lock screen wallpaper)
         content.addView(title("Soft Widgets themes", 16f))
         content.addView(sub("Applies the soft 3D home screen and a matching lock-screen wallpaper."))
