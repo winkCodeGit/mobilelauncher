@@ -83,6 +83,7 @@ class HomeActivity : AppCompatActivity() {
         showDrawer = false
         render()
         loadApps()
+        askToBeDefaultOnce()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -92,6 +93,16 @@ class HomeActivity : AppCompatActivity() {
         showAllInDock = false
         showDrawer = false
         render()
+    }
+
+    /** First launch: ask Android to make this the home screen so the theme shows on the phone itself. */
+    private fun askToBeDefaultOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 29 || prefs.askedDefault) return
+        val rm = getSystemService(android.app.role.RoleManager::class.java)
+        if (rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) {
+            prefs.askedDefault = true
+            startActivity(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME))
+        }
     }
 
     private fun loadApps() {

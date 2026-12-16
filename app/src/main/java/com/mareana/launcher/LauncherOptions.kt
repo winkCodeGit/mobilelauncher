@@ -59,6 +59,10 @@ class Prefs(context: Context) {
         get() = runCatching { IconShape.valueOf(sp.getString("shape", "")!!) }.getOrDefault(IconShape.ORIGINAL)
         set(v) = sp.edit().putString("shape", v.name).apply()
 
+    var askedDefault: Boolean
+        get() = sp.getBoolean("asked_default", false)
+        set(v) = sp.edit().putBoolean("asked_default", v).apply()
+
     var showClock: Boolean
         get() = sp.getBoolean("show_clock", true)
         set(v) = sp.edit().putBoolean("show_clock", v).apply()
