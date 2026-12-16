@@ -14,6 +14,7 @@ class AppAdapter(
     private val mode: ItemMode,
     private val iconDp: Int,
     private val textColor: Int,
+    private val shape: IconShape,
     private val onClick: (AppInfo) -> Unit,
     private val onLongClick: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
@@ -50,6 +51,19 @@ class AppAdapter(
         var label: TextView? = null
         if (mode != ItemMode.TEXT_ONLY) {
             icon = ImageView(ctx).apply { layoutParams = LinearLayout.LayoutParams(dp(iconDp), dp(iconDp)) }
+            if (shape != IconShape.ORIGINAL) {
+                icon.clipToOutline = true
+                icon.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: android.graphics.Outline) {
+                        val r = when (shape) {
+                            IconShape.CIRCLE -> v.width / 2f
+                            IconShape.SQUIRCLE -> v.width * 0.28f
+                            else -> v.width * 0.06f
+                        }
+                        o.setRoundRect(0, 0, v.width, v.height, r)
+                    }
+                }
+            }
             root.addView(icon)
         }
         if (mode != ItemMode.ICON_ONLY) {

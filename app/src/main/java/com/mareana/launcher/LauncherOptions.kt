@@ -19,6 +19,27 @@ enum class LauncherTheme(val label: String) {
     AMOLED("AMOLED black")
 }
 
+enum class IconShape(val label: String) {
+    ORIGINAL("Original"), CIRCLE("Circle"), SQUIRCLE("Rounded square"), SQUARE("Square")
+}
+
+/** One-tap "phone themes": each changes the wallpaper, layout, colours and icon shape together. */
+enum class PhoneTheme(
+    val label: String,
+    val style: LauncherStyle,
+    val theme: LauncherTheme,
+    val shape: IconShape,
+    val wallTop: Long,
+    val wallBottom: Long
+) {
+    OCEAN("Ocean", LauncherStyle.CLASSIC_GRID, LauncherTheme.WALLPAPER, IconShape.CIRCLE, 0xFF0A2F50, 0xFF40A9FF),
+    SUNSET("Sunset", LauncherStyle.BIG_ICONS, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF5B247A, 0xFFFF8A4C),
+    FOREST("Forest", LauncherStyle.LIST, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF0B3D2E, 0xFF52B788),
+    NIGHT("AMOLED Night", LauncherStyle.COMPACT_GRID, LauncherTheme.AMOLED, IconShape.CIRCLE, 0xFF000000, 0xFF111827),
+    PAPER("Paper Minimal", LauncherStyle.MINIMAL, LauncherTheme.LIGHT, IconShape.ORIGINAL, 0xFFF6F8FB, 0xFFE4E9F0),
+    FOCUS("Focus (pinned only)", LauncherStyle.DOCK, LauncherTheme.DARK, IconShape.SQUARE, 0xFF121820, 0xFF24303D)
+}
+
 /** Persists the user's choices. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
@@ -30,6 +51,10 @@ class Prefs(context: Context) {
     var theme: LauncherTheme
         get() = runCatching { LauncherTheme.valueOf(sp.getString("theme", "")!!) }.getOrDefault(LauncherTheme.WALLPAPER)
         set(v) = sp.edit().putString("theme", v.name).apply()
+
+    var iconShape: IconShape
+        get() = runCatching { IconShape.valueOf(sp.getString("shape", "")!!) }.getOrDefault(IconShape.ORIGINAL)
+        set(v) = sp.edit().putString("shape", v.name).apply()
 
     var showClock: Boolean
         get() = sp.getBoolean("show_clock", true)

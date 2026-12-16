@@ -191,7 +191,7 @@ class HomeActivity : AppCompatActivity() {
             LauncherStyle.LIST -> Triple(ItemMode.ICON_LABEL_ROW, 44, 1)
             LauncherStyle.MINIMAL -> Triple(ItemMode.TEXT_ONLY, 0, 1)
         }
-        adapter = AppAdapter(mode, iconDp, c.text, ::launch, ::showAppMenu)
+        adapter = AppAdapter(mode, iconDp, c.text, prefs.iconShape, ::launch, ::showAppMenu)
         val list = RecyclerView(this).apply {
             layoutManager = if (columns == 1) LinearLayoutManager(this@HomeActivity) else GridLayoutManager(this@HomeActivity, columns)
             adapter = this@HomeActivity.adapter

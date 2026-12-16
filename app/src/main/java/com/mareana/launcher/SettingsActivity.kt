@@ -46,7 +46,44 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         content.addView(title("Launcher Settings", 22f))
-        content.addView(sub("Pick a layout - it is applied immediately. Go back to see it."))
+        content.addView(sub("Choose a ready-made phone theme, or mix your own layout, theme and icon shape below. Changes apply when you go back Home."))
+
+        // One-tap phone themes (wallpaper + layout + colours + icon shape)
+        content.addView(title("Phone themes", 16f))
+        content.addView(sub("Tap a theme to restyle your whole phone: wallpaper, layout, colours and icon shape."))
+        PhoneTheme.values().forEach { t ->
+            content.addView(Button(this).apply {
+                text = t.label
+                isAllCaps = false
+                setTextColor(if (t.wallTop > 0xFFCCCCCC) Color.parseColor("#1A1C21") else Color.WHITE)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(t.wallTop.toInt(), t.wallBottom.toInt())
+                ).apply { cornerRadius = dp(8).toFloat() }
+                setOnClickListener {
+                    ThemeApplier.apply(this@SettingsActivity, t) { ok ->
+                        Toast.makeText(
+                            this@SettingsActivity,
+                            if (ok) "${t.label} theme applied - press Home to see it" else "Theme applied (wallpaper could not be set)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
+        }
+
+        // Icon shape
+        content.addView(title("Icon shape", 16f))
+        val shapeGroup = RadioGroup(this)
+        IconShape.values().forEach { sh ->
+            shapeGroup.addView(RadioButton(this).apply {
+                id = View.generateViewId(); tag = sh; text = sh.label
+                isChecked = sh == prefs.iconShape
+                setPadding(dp(4), dp(8), 0, dp(8))
+            })
+        }
+        shapeGroup.setOnCheckedChangeListener { g, id -> prefs.iconShape = g.findViewById<RadioButton>(id).tag as IconShape }
+        content.addView(shapeGroup)
 
         // Layout style
         content.addView(title("Layout style", 16f))
