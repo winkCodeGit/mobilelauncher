@@ -33,8 +33,6 @@ enum class PhoneTheme(
     val wallTop: Long,
     val wallBottom: Long
 ) {
-    SOFT_LIGHT("Soft Light", LauncherStyle.SOFT_WIDGETS, LauncherTheme.LIGHT, IconShape.SQUIRCLE, 0xFFECEEF2, 0xFFDADDE4),
-    SOFT_DARK("Soft Dark", LauncherStyle.SOFT_WIDGETS, LauncherTheme.DARK, IconShape.SQUIRCLE, 0xFF2A2D35, 0xFF1B1D23),
     OCEAN("Ocean", LauncherStyle.CLASSIC_GRID, LauncherTheme.WALLPAPER, IconShape.CIRCLE, 0xFF0A2F50, 0xFF40A9FF),
     SUNSET("Sunset", LauncherStyle.BIG_ICONS, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF5B247A, 0xFFFF8A4C),
     FOREST("Forest", LauncherStyle.LIST, LauncherTheme.WALLPAPER, IconShape.SQUIRCLE, 0xFF0B3D2E, 0xFF52B788),
@@ -62,6 +60,10 @@ class Prefs(context: Context) {
     var askedDefault: Boolean
         get() = sp.getBoolean("asked_default", false)
         set(v) = sp.edit().putBoolean("asked_default", v).apply()
+
+    var softTheme: SoftTheme
+        get() = runCatching { SoftTheme.valueOf(sp.getString("soft_theme", "")!!) }.getOrDefault(SoftTheme.FROST)
+        set(v) = sp.edit().putString("soft_theme", v.name).apply()
 
     var showClock: Boolean
         get() = sp.getBoolean("show_clock", true)

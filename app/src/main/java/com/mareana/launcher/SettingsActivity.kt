@@ -52,6 +52,23 @@ class SettingsActivity : AppCompatActivity() {
         content.addView(title("Launcher Settings", 22f))
         content.addView(sub("Choose a ready-made phone theme, or mix your own layout, theme and icon shape below. Changes apply when you go back Home."))
 
+        // Soft Widgets themes (home screen + lock screen wallpaper)
+        content.addView(title("Soft Widgets themes", 16f))
+        content.addView(sub("Applies the soft 3D home screen and a matching lock-screen wallpaper."))
+        SoftTheme.values().forEach { st ->
+            content.addView(Button(this).apply {
+                text = "${st.label} - ${st.description}"
+                isAllCaps = false
+                setTextColor(st.ink)
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(st.bg); setStroke(dp(1), st.s1) }
+                setOnClickListener {
+                    ThemeApplier.applySoft(this@SettingsActivity, st) { ok ->
+                        Toast.makeText(this@SettingsActivity, if (ok) "${st.label} applied to home and lock screen" else "${st.label} applied (wallpaper could not be set)", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(8) })
+        }
+
         // One-tap phone themes (wallpaper + layout + colours + icon shape)
         content.addView(title("Phone themes", 16f))
         content.addView(sub("Tap a theme to restyle your whole phone: wallpaper, layout, colours and icon shape."))

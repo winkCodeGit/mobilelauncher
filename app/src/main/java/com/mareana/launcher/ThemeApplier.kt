@@ -29,4 +29,23 @@ object ThemeApplier {
             android.os.Handler(android.os.Looper.getMainLooper()).post { onDone(ok) }
         }.start()
     }
+
+    /** Soft theme: same colours on the home screen, and a matching decorated lock-screen wallpaper. */
+    fun applySoft(context: Context, t: SoftTheme, onDone: (Boolean) -> Unit) {
+        val prefs = Prefs(context)
+        prefs.style = LauncherStyle.SOFT_WIDGETS
+        prefs.softTheme = t
+        Thread {
+            val ok = runCatching {
+                val m = context.resources.displayMetrics
+                val r = SoftRenderer(t)
+                val home = Bitmap.createBitmap(m.widthPixels, m.heightPixels, Bitmap.Config.ARGB_8888).also { it.eraseColor(t.bg) }
+                val lock = r.lockWallpaper(m.widthPixels, m.heightPixels)
+                val wm = WallpaperManager.getInstance(context)
+                wm.setBitmap(home, null, true, WallpaperManager.FLAG_SYSTEM)
+                wm.setBitmap(lock, null, true, WallpaperManager.FLAG_LOCK)
+            }.isSuccess
+            android.os.Handler(android.os.Looper.getMainLooper()).post { onDone(ok) }
+        }.start()
+    }
 }

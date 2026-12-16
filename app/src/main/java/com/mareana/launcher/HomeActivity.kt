@@ -118,7 +118,15 @@ class HomeActivity : AppCompatActivity() {
 
     private data class Colors(val bg: Int, val text: Int, val hint: Int, val field: Int, val lightStatus: Boolean)
 
-    private fun colors(): Colors = when (prefs.theme) {
+    private fun colors(): Colors {
+        if (prefs.style == LauncherStyle.SOFT_WIDGETS) {
+            val t = prefs.softTheme
+            return Colors(t.bg, t.ink, t.mu, t.s1 and 0x00FFFFFF or 0x66000000, !t.dark)
+        }
+        return legacyColors()
+    }
+
+    private fun legacyColors(): Colors = when (prefs.theme) {
         LauncherTheme.WALLPAPER -> Colors(Color.parseColor("#66000000"), Color.WHITE, Color.parseColor("#B3FFFFFF"), Color.parseColor("#33FFFFFF"), false)
         LauncherTheme.LIGHT -> Colors(Color.parseColor("#F6F8FB"), Color.parseColor("#1A1C21"), Color.parseColor("#98A2B3"), Color.parseColor("#E4E9F0"), true)
         LauncherTheme.DARK -> Colors(Color.parseColor("#121820"), Color.WHITE, Color.parseColor("#98A2B3"), Color.parseColor("#24303D"), false)
@@ -222,26 +230,39 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun renderSoft() {
-        val dark = prefs.theme == LauncherTheme.DARK || prefs.theme == LauncherTheme.AMOLED
-        val pal = if (dark) SoftPalette.DARK else SoftPalette.LIGHT
-        val view = SoftHome(this, pal, object : SoftHome.Actions {
-            override fun openDrawer() { showDrawer = true; render() }
-            override fun openSettings() { startActivity(Intent(this@HomeActivity, SettingsActivity::class.java)) }
-            override fun start(intent: Intent) {
-                runCatching { startActivity(intent) }
-                    .onFailure { Toast.makeText(this@HomeActivity, "App not available", Toast.LENGTH_SHORT).show() }
-            }
-        }).build()
+        val soft = prefs.softTheme
+        lateinit var view: SoftScreenView
+        view = SoftScreenView(this, soft, ::softAction) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(0, bars.top, 0, bars.bottom)
+            (v as SoftScreenView).setInsets(bars.top, bars.bottom)
             insets
         }
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+            isAppearanceLightStatusBars = !soft.dark
+            isAppearanceLightNavigationBars = !soft.dark
         }
         setContentView(view)
+        ViewCompat.requestApplyInsets(view)
+    }
+
+    private fun softAction(action: String) {
+        val intent = when (action) {
+            "drawer" -> { showDrawer = true; render(); return }
+            "messages" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
+            "calculator" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
+            "photos" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+            "contacts" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
+            "browser" -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER)
+            "phone" -> Intent(Intent.ACTION_DIAL)
+            "camera" -> Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            "clock" -> Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
+            else -> return
+        }
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, "No app available for that shortcut", Toast.LENGTH_SHORT).show() }
     }
 
     private fun updateToggleLabel() {
