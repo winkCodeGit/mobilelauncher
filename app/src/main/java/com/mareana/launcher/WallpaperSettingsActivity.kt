@@ -53,7 +53,7 @@ abstract class BaseWallpaperSettings(private val design: WallDesign) : AppCompat
                 runCatching { startActivity(i) }.onFailure { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
             }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
-        if (design == WallDesign.SOFT) {
+        if (design == WallDesign.SOFT || design == WallDesign.AURORA) {
             val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
             col.addView(TextView(this).apply { text = "Your name (shown in the greeting)"; textSize = 13f; setTextColor(Color.parseColor("#343741")); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, dp(16), 0, dp(4)) })
             col.addView(android.widget.EditText(this).apply {
@@ -65,9 +65,11 @@ abstract class BaseWallpaperSettings(private val design: WallDesign) : AppCompat
                     override fun afterTextChanged(s: android.text.Editable?) { prefs.edit().putString("owner_name", s?.toString()?.take(20) ?: "").apply() }
                 })
             })
-            col.addView(TextView(this).apply { text = "The forecast card uses your approximate location (coarse, 2 decimals) to show today's temperature."; textSize = 12f; setTextColor(Color.parseColor("#69707D")); setPadding(0, dp(12), 0, 0) })
-            if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 7)
+            if (design == WallDesign.SOFT) {
+                col.addView(TextView(this).apply { text = "The forecast card uses your approximate location (coarse, 2 decimals) to show today's temperature."; textSize = 12f; setTextColor(Color.parseColor("#69707D")); setPadding(0, dp(12), 0, 0) })
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 7)
+            }
         }
         setContentView(scroll)
     }
@@ -76,3 +78,5 @@ abstract class BaseWallpaperSettings(private val design: WallDesign) : AppCompat
 class SoftWallpaperSettings : BaseWallpaperSettings(WallDesign.SOFT)
 class SplitWallpaperSettings : BaseWallpaperSettings(WallDesign.SPLIT)
 class KrishnaWallpaperSettings : BaseWallpaperSettings(WallDesign.KRISHNA)
+class AuroraWallpaperSettings : BaseWallpaperSettings(WallDesign.AURORA)
+class AvengersWallpaperSettings : BaseWallpaperSettings(WallDesign.AVENGERS)

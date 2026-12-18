@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+base.archivesName.set("fahadapp")   // APK file name: fahadapp-debug.apk / fahadapp-release.apk
+
 android {
     namespace = "com.mareana.launcher"
     compileSdk = 34

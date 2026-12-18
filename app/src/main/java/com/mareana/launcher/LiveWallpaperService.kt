@@ -15,15 +15,19 @@ import android.view.SurfaceHolder
 enum class WallDesign(val key: String, val title: String, val blurb: String, val serviceClass: Class<*>, val settingsClass: Class<*>) {
     SOFT("soft", "Soft Widgets", "Soft-touch home with a live clock, calendar and an astronaut that jumps when you touch the screen", SoftWallpaperService::class.java, SoftWallpaperSettings::class.java),
     SPLIT("split", "Split", "Two-tone split with an emblem, date block, analog clock and live info", SplitWallpaperService::class.java, SplitWallpaperSettings::class.java),
+    AURORA("aurora", "Aurora Dial", "Drifting aurora colours, a giant clock, glass cards and a glowing hour dial", AuroraWallpaperService::class.java, AuroraWallpaperSettings::class.java),
+    AVENGERS("avengers", "Avengers", "Hero themes (Iron, Shield, Storm, Rage, Vibranium) with a clock, mission card and spinning emblem", AvengersWallpaperService::class.java, AvengersWallpaperSettings::class.java),
     KRISHNA("krishna", "Krishna", "Flute-playing silhouette on a glowing moon, twinkling stars and a mantra that pops up word by word. Tap to replay the mantra", KrishnaWallpaperService::class.java, KrishnaWallpaperSettings::class.java);
 
     val themes: List<Pair<String, String>>
-        get() = when (this) { SOFT -> SoftScene.NAMES; SPLIT -> SplitScene.NAMES; KRISHNA -> KrishnaScene.NAMES }
+        get() = when (this) { SOFT -> SoftScene.NAMES; SPLIT -> SplitScene.NAMES; AURORA -> AuroraScene.NAMES; AVENGERS -> AvengersScene.NAMES; KRISHNA -> KrishnaScene.NAMES }
 
     fun scene(ctx: Context, theme: Int): WallScene =
         when (this) {
             SOFT -> SoftScene(ctx, SoftTheme.values()[theme.coerceIn(0, SoftTheme.values().size - 1)])
             SPLIT -> SplitScene(ctx, theme)
+            AURORA -> AuroraScene(ctx, theme)
+            AVENGERS -> AvengersScene(ctx, theme)
             KRISHNA -> KrishnaScene(ctx, KrishnaTheme.values()[theme.coerceIn(0, KrishnaTheme.values().size - 1)])
         }
 
@@ -105,3 +109,5 @@ abstract class BaseWallpaperService(private val design: WallDesign) : WallpaperS
 class SoftWallpaperService : BaseWallpaperService(WallDesign.SOFT)
 class SplitWallpaperService : BaseWallpaperService(WallDesign.SPLIT)
 class KrishnaWallpaperService : BaseWallpaperService(WallDesign.KRISHNA)
+class AuroraWallpaperService : BaseWallpaperService(WallDesign.AURORA)
+class AvengersWallpaperService : BaseWallpaperService(WallDesign.AVENGERS)
