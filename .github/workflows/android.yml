@@ -28,15 +28,15 @@ jobs:
           ./gradlew assembleDebug --no-daemon
       - name: Report APK size
         run: |
-          ls -l app/build/outputs/apk/debug/app-debug.apk
+          ls -l app/build/outputs/apk/debug/fahadapp-debug.apk
           echo "### APK size" >> "$GITHUB_STEP_SUMMARY"
-          du -h app/build/outputs/apk/debug/app-debug.apk >> "$GITHUB_STEP_SUMMARY"
+          du -h app/build/outputs/apk/debug/fahadapp-debug.apk >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: mareana-launcher-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: fahadapp-apk
+          path: app/build/outputs/apk/debug/fahadapp-debug.apk
       - name: Publish GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: app/build/outputs/apk/debug/fahadapp-debug.apk

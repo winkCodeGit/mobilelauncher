@@ -9,6 +9,6 @@ and tap **Set as live wallpaper**. Preview in a browser: `../avengers-launcher/s
 ## Build locally
 Requires JDK 17 and the Android SDK.
 
-    ./gradlew assembleDebug      # -> app/build/outputs/apk/debug/app-debug.apk
+    ./gradlew assembleDebug      # -> app/build/outputs/apk/debug/fahadapp-debug.apk
 
 `bitbucket-pipelines.yml` builds a debug APK on every push.
