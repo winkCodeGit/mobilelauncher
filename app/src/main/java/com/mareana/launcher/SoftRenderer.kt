@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -12,6 +13,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.view.MotionEvent
 import androidx.core.graphics.PathParser
 import java.util.Calendar
 import kotlin.math.PI
@@ -37,14 +39,42 @@ class SoftRenderer(var t: SoftTheme) {
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val bold = Typeface.create("sans-serif", Typeface.BOLD)
 
+    // ---- touch: astronaut hit test and chart scrubbing ----
+    private var scrubbing = false
+    private var scrubHour = -1f
+    private var scrubEnd = 0L
+    private var travelOrigin = 0L
+
+    fun hitAstronaut(px: Float, py: Float): Boolean {
+        val dx = (px - ox) / s; val dyy = (py - oy) / s - dy[1]
+        return dx in 190f..360f && dyy in 394f..564f
+    }
+
+    private fun hourAt(dx: Float) = ((dx - 162f) / (332f - 162f) * 23f).coerceIn(0f, 23f)
+
+    fun touch(action: Int, px: Float, py: Float, now: Long) {
+        val dx = (px - ox) / s; val dyy = (py - oy) / s - dy[0]
+        when (action) {
+            MotionEvent.ACTION_DOWN -> if (dx in 146f..346f && dyy in 248f..340f) { scrubbing = true; scrubHour = hourAt(dx) }
+            MotionEvent.ACTION_MOVE -> if (scrubbing) scrubHour = hourAt(dx)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (scrubbing) { scrubbing = false; scrubEnd = now; travelOrigin = now + 4000L }
+        }
+    }
+
+    /** 0..1 while the astronaut is mid-jump, -1 otherwise (set by the scene). */
+    var jumpT = -1f
+
+    /** Name shown in the greeting (set from the app settings). Blank = greeting only. */
+    var owner = "Fahad"
+
     val designW = 370f
-    val designH = 762f  // 792 minus the 30px status area, which the system draws
+    val designH = 798f  // 792 minus the 30px status area, which the system draws
 
     fun setLayout(viewW: Int, viewH: Int, top: Int, bottom: Int) {
         val availH = (viewH - top - bottom).toFloat()
         s = min(viewW / designW, availH / designH)
         val extra = max(0f, availH / s - designH)
-        dy[0] = 0f; dy[1] = extra * 0.3f; dy[2] = extra * 0.65f; dy[3] = extra
+        dy[0] = 0f; dy[1] = 36f + extra * 0.3f; dy[2] = 36f + extra * 0.65f; dy[3] = 36f + extra
         ox = (viewW - designW * s) / 2f
         oy = top - 30f * s
     }
@@ -156,38 +186,6 @@ class SoftRenderer(var t: SoftTheme) {
         resetPaint(); p.typeface = tf; p.textSize = size * s; return p.measureText(str) / s
     }
 
-    // ---------- neon (also used for lock wallpaper) ----------
-
-    fun drawNeon(cv: Canvas, left: Float, top: Float, g: Int = 0) {
-        darkCard(cv, rect(left, top, 172f, 76f, g), 34f)
-        val l = x(left); val tp = y(top, g)
-        fun path(d: String) = svg(d, l, tp, s)
-        val ne = t.ne
-        val shapes = listOf<(Canvas, Paint) -> Unit>(
-            { c, q -> q.alpha = 153; c.drawRoundRect(RectF(l + 3 * s, tp + 3 * s, l + 169 * s, tp + 73 * s), 33 * s, 33 * s, q) },
-            { c, q -> c.drawCircle(l + 30 * s, tp + 48 * s, 15 * s, q) },
-            { c, q -> c.drawPath(path("M18 42c8 4 18 4 24 0M20 54c6-2 14-2 20 2"), q) },
-            { c, q -> c.drawPath(path("M62 52c8-14 22-20 36-18l-4 8c-8 0-14 4-18 12z"), q) },
-            { c, q -> c.save(); c.rotate(-24f, l + 86 * s, tp + 42 * s); c.drawOval(RectF(l + 72 * s, tp + 36 * s, l + 100 * s, tp + 48 * s), q); c.restore() },
-            { c, q -> c.drawPath(path("M70 58l-10 6M76 60l-4 8M82 60l2 8"), q) },
-            { c, q -> c.drawCircle(l + 140 * s, tp + 38 * s, 22 * s, q) },
-            { c, q -> c.save(); c.rotate(-20f, l + 140 * s, tp + 38 * s); c.drawOval(RectF(l + 110 * s, tp + 31 * s, l + 170 * s, tp + 45 * s), q); c.restore() },
-            { c, q -> q.alpha = 153; c.drawPath(path("M128 28c6 2 10 8 10 14M120 38c4 6 10 8 16 6"), q) },
-            { c, q -> q.alpha = 128; c.drawPath(path("M26 14l8 8M118 12l6 6M50 16l3 3"), q) }
-        )
-        val layers = listOf(9f to 3.2f, 4f to 2.4f, 0f to 1.6f)   // glow radius to stroke width
-        for ((blur, w) in layers) {
-            shapes.forEach { draw ->
-                resetPaint(); p.style = Paint.Style.STROKE; p.color = ne; p.strokeWidth = w * s
-                p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-                if (blur > 0) p.maskFilter = BlurMaskFilter(blur * s, BlurMaskFilter.Blur.NORMAL)
-                draw(cv, p)
-            }
-        }
-        resetPaint(); p.color = ne
-        cv.drawCircle(l + 154 * s, tp + 14 * s, 1.4f * s, p); cv.drawCircle(l + 60 * s, tp + 14 * s, 1.2f * s, p)
-    }
-
     // ---------- astronaut sprite ----------
 
     private fun drawAstronaut(cv: Canvas, x0: Float, y0: Float, k: Float) {
@@ -233,58 +231,34 @@ class SoftRenderer(var t: SoftTheme) {
     fun drawStatic(cv: Canvas, st: State) {
         cv.drawColor(t.bg)
 
-        txt(cv, "Hour", x(134f), y(98f) + 11 * s, 12f, t.mu, italic)
-        txt(cv, "Min", x(62f), y(196f) + 11 * s, 12f, t.mu, italic)
+        // time / weekday / date on soft raised pills (like the calendar day pills)
+        raised(cv, rect(14f, 44f, 80f, 86f), 15f, 5f, 10f)
+        raised(cv, rect(106f, 44f, 80f, 86f), 15f, 5f, 10f)
+        raised(cv, rect(14f, 144f, 92f, 34f), 15f, 3f, 6f)
+        raised(cv, rect(114f, 144f, 72f, 34f), 15f, 3f, 6f)
+        raised(cv, rect(14f, 190f, 172f, 34f), 15f, 3f, 6f)          // greeting pill
 
         // timing pill (well only; fill is live)
-        raised(cv, rect(200f, 46f, 70f, 168f), 36f)
+        raised(cv, rect(200f, 46f, 70f, 168f), 15f)
         val well = rect(210f, 56f, 50f, 148f)
-        insetWell(cv, rr(well, 28f), well, 4f, 9f)
-
-        // messages + calculator
-        raised(cv, rect(288f, 46f, 70f, 168f), 36f)
-        icon(cv, "msg", 323f, 46f + 20.5f + 21f, 36f)
-        resetPaint(); p.color = t.ink; p.alpha = 204
-        cv.drawRoundRect(RectF(x(305f), y(46f + 83f), x(341f), y(46f + 85f)), s, s, p)
-        icon(cv, "calc", 323f, 46f + 105.5f + 21f, 36f)
-
-        drawNeon(cv, 14f, 236f)
-
-        // photo + contact tiles
-        for ((i, pair) in listOf("photo" to "Photo", "contact" to "The contact").withIndex()) {
-            val left = if (i == 0) 200f else 288f
-            raised(cv, rect(left, 236f, 74f, 74f), 26f)
-            icon(cv, pair.first, left + 37f, 236f + 13f + 17f, 34f)
-            txt(cv, pair.second, x(left + 37f), y(236f + 13f + 34f + 4f) + 8 * s, 8.5f, t.mu, regular, align = Paint.Align.CENTER)
-        }
+        insetWell(cv, rr(well, 15f), well, 4f, 9f)
 
         drawCalendar(cv, st)
 
+        // forecast card where the neon pill used to be (content is live)
+        raised(cv, rect(14f, 236f, 342f, 112f), 15f)
+        val wxWell = rect(146f, 248f, 200f, 92f)
+        insetWell(cv, rr(wxWell, 15f), wxWell, 4f, 9f)
+
         // analog clock face
         val clk = rect(14f, 510f, 156f, 156f, 2)
-        darkCard(cv, clk, 38f)
+        darkCard(cv, clk, 15f)
         drawFace(cv)
-
-        // browser pill
-        raised(cv, rect(200f, 606f, 158f, 66f, 2), 33f)
-        txt(cv, "The browser", x(222f), y(606f + 33f, 2) + 3.5f * s, 9f, t.mu, regular)
-        val gl = rect(304f, 618f, 42f, 42f, 2)
-        insetWell(cv, Path().apply { addOval(gl, Path.Direction.CW) }, gl, 3f, 6f)
-        icon(cv, "globe", 325f, 639f, 34f, 2)
-
-        // dock
-        val dockTop = 694f
-        raised(cv, rect(14f, dockTop, 82f, 82f, 3), 28f); icon(cv, "phone", 55f, dockTop + 41f, 40f, 3)
-        raised(cv, rect(274f, dockTop, 82f, 82f, 3), 28f); icon(cv, "camera", 315f, dockTop + 41f, 40f, 3)
-        // "All apps" pill between the dock buttons
-        raised(cv, rect(130f, dockTop + 19f, 110f, 44f, 3), 22f, 5f, 10f)
-        icon(cv, "chev", 160f, dockTop + 41f, 18f, 3)
-        txt(cv, "All apps", x(176f), y(dockTop + 41f, 3) + 4 * s, 11f, t.mu, medium)
     }
 
     private fun drawCalendar(cv: Canvas, st: State) {
         val card = rect(12f, 330f, 346f, 178f, 1)
-        val body = rr(card, 28f)
+        val body = rr(card, 15f)
         val hole = Path().apply { addCircle(x(12f + 316f), y(330f + 192f, 1), 72f * s, Path.Direction.CW) }
         body.op(hole, Path.Op.DIFFERENCE)
         raisedPath(cv, body)
@@ -298,9 +272,9 @@ class SoftRenderer(var t: SoftTheme) {
             txt(cv, names[i], x(cx), y(330f + 18f, 1) + 10.2f * s, 11f, t.mu, regular, align = Paint.Align.CENTER)
             if (sel) {
                 resetPaint(); p.color = t.dk
-                p.setShadowLayer(6 * s * 0.8f, 3 * s, 3 * s, t.s1); cv.drawRoundRect(pill, 13 * s, 13 * s, p)
-                p.clearShadowLayer(); cv.drawRoundRect(pill, 13 * s, 13 * s, p)
-            } else raised(cv, pill, 13f, 3f, 6f)
+                p.setShadowLayer(6 * s * 0.8f, 3 * s, 3 * s, t.s1); cv.drawRoundRect(pill, 15 * s, 15 * s, p)
+                p.clearShadowLayer(); cv.drawRoundRect(pill, 15 * s, 15 * s, p)
+            } else raised(cv, pill, 15f, 3f, 6f)
             txt(cv, cal.get(Calendar.DAY_OF_MONTH).toString(), x(cx), pill.centerY() + 4.4f * s, 12.5f,
                 if (sel) Color.WHITE else t.ink, regular, align = Paint.Align.CENTER)
             cal.add(Calendar.DAY_OF_YEAR, 1)
@@ -309,7 +283,7 @@ class SoftRenderer(var t: SoftTheme) {
         // battery row
         val cy = 330f + 178f - 26f - 15f
         val bz = rect(26f, cy - 15f, 30f, 30f, 1)
-        resetPaint(); p.color = t.dk; cv.drawRoundRect(bz, 8 * s, 8 * s, p)
+        resetPaint(); p.color = t.dk; cv.drawRoundRect(bz, 15 * s, 15 * s, p)
         icon(cv, "bolt", 41f, cy, 17f, 1)
         val label = if (st.charging) "charging" else "stable"
         txt(cv, label, x(64f), y(cy, 1) + 3 * s, 8f, t.mu, regular)
@@ -352,23 +326,469 @@ class SoftRenderer(var t: SoftTheme) {
         }
     }
 
+
+
+    // ---------- rocket flying up into the sky beside the timing bar ----------
+
+    private fun drawRocket(cv: Canvas, millis: Long) {
+        val u = (millis % 5600L) / 5600f
+        val px = 312f + 22f * u; val py = 205f - 185f * u                       // design coordinates, loops forever
+        val fade = min(u / 0.1f, (1f - u) / 0.15f).coerceIn(0f, 1f)
+        val red = 0xFF1B1F2B.toInt(); val redD = 0xFF0B0E16.toInt(); val navy = 0xFF0B0E22.toInt()
+        cv.saveLayerAlpha(null, (fade * 255).toInt())
+        cv.save(); cv.translate(x(px), y(py)); cv.scale(s * 1.4f, s * 1.4f); cv.rotate(8f)
+
+        // exhaust smoke: puffs spread and fade behind the rocket
+        for (i in 0 until 7) {
+            resetPaint(); p.color = t.s1; p.alpha = (140 - i * 19).coerceAtLeast(0)
+            p.maskFilter = BlurMaskFilter(2f, BlurMaskFilter.Blur.NORMAL)
+            cv.drawCircle(sin(i * 1.9f + millis / 280f) * (1f + i * 0.5f), 34f + i * 10f, 3f + i * 1.1f, p)
+        }
+        // flame: soft glow, orange body, pale core, all flickering
+        val fl = 16f + 6f * sin(millis / 50f) + 2f * sin(millis / 23f)
+        resetPaint(); p.color = 0xFFFF9A3D.toInt(); p.alpha = 150; p.maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
+        cv.drawOval(RectF(-7f, 28f, 7f, 28f + fl * 1.5f), p)
+        resetPaint(); p.color = 0xFFFF8A2B.toInt()
+        cv.drawPath(Path().apply { moveTo(-5f, 28f); cubicTo(-6f, 28f + fl * 0.7f, -1f, 28f + fl * 1.3f, 0f, 28f + fl * 1.7f); cubicTo(1f, 28f + fl * 1.3f, 6f, 28f + fl * 0.7f, 5f, 28f); close() }, p)
+        resetPaint(); p.color = 0xFFFFE08A.toInt()
+        cv.drawPath(Path().apply { moveTo(-2.6f, 28f); cubicTo(-3f, 28f + fl * 0.5f, -0.5f, 28f + fl * 0.9f, 0f, 28f + fl); cubicTo(0.5f, 28f + fl * 0.9f, 3f, 28f + fl * 0.5f, 2.6f, 28f); close() }, p)
+
+        // fins (swept) and engine bell
+        resetPaint(); p.color = red
+        cv.drawPath(Path().apply { moveTo(-9f, 6f); lineTo(-21f, 27f); lineTo(-21f, 34f); lineTo(-9f, 24f); close() }, p)
+        resetPaint(); p.color = redD
+        cv.drawPath(Path().apply { moveTo(9f, 6f); lineTo(21f, 27f); lineTo(21f, 34f); lineTo(9f, 24f); close() }, p)
+        resetPaint(); p.color = navy
+        cv.drawPath(Path().apply { moveTo(-5f, 22f); lineTo(5f, 22f); lineTo(7.5f, 29f); lineTo(-7.5f, 29f); close() }, p)
+        resetPaint(); p.color = 0xFF3A4060.toInt(); cv.drawRoundRect(RectF(-8f, 28f, 8f, 30f), 1f, 1f, p)
+
+        // hull: ogive silhouette, white-to-grey shading, red nose cone
+        val hull = Path().apply { moveTo(0f, -38f); cubicTo(5f, -31f, 9f, -22f, 9f, -9f); lineTo(9f, 23f); lineTo(-9f, 23f); lineTo(-9f, -9f); cubicTo(-9f, -22f, -5f, -31f, 0f, -38f); close() }
+        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F3FA.toInt(), 0xFFB9BFD3.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        p.setShadowLayer(5f, 2f, 3f, t.s1); cv.drawPath(hull, p)
+        cv.save(); cv.clipRect(-12f, -40f, 12f, -16f)
+        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFF4A5064.toInt(), red, redD), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        cv.drawPath(hull, p); cv.restore()
+        // panel lines + stripe
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f; p.color = 0xFF9097AD.toInt(); p.alpha = 150
+        cv.drawLine(-9f, -16f, 9f, -16f, p); cv.drawLine(-9f, 8f, 9f, 8f, p); cv.drawLine(-9f, 16f, 9f, 16f, p)
+        resetPaint(); p.color = red; cv.drawRect(-9f, 18.5f, 9f, 21f, p)
+
+        // porthole: chrome ring, glass, reflection
+        resetPaint(); p.color = 0xFFC3C9DB.toInt(); cv.drawCircle(0f, -4f, 6.6f, p)
+        resetPaint(); p.shader = RadialGradient(-1.5f, -6f, 7f, t.dk2, navy, Shader.TileMode.CLAMP); cv.drawCircle(0f, -4f, 5.2f, p)
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = t.ne; cv.drawCircle(0f, -4f, 5.2f, p)
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = Color.WHITE; p.alpha = 190; p.strokeCap = Paint.Cap.ROUND
+        cv.drawArc(RectF(-3.6f, -7.6f, 3.6f, -0.4f), 200f, 60f, false, p)
+        cv.restore(); cv.restore()
+    }
+
+    // ---------- floating neon planet with an orbiting satellite (fills the empty lower right) ----------
+
+    private fun drawPlanet(cv: Canvas, millis: Long) {
+        val cx = x(282f)
+        val cy = y(668f, 2) + sin(2 * PI * (millis % 5000L) / 5000f).toFloat() * 4f * s
+        val r = 38f * s
+        val ring = RectF(cx - 70f * s, cy - 16f * s, cx + 70f * s, cy + 16f * s)
+        fun ringArc(start: Float, sweep: Float) {
+            for ((blur, w) in listOf(6f to 3.2f, 0f to 1.7f)) {
+                resetPaint(); p.style = Paint.Style.STROKE; p.color = t.ne; p.strokeWidth = w * s; p.strokeCap = Paint.Cap.ROUND
+                if (blur > 0) p.maskFilter = BlurMaskFilter(blur * s, BlurMaskFilter.Blur.NORMAL)
+                cv.drawArc(ring, start, sweep, false, p)
+            }
+        }
+        val ang = 2 * PI * (millis % 7000L) / 7000f
+        val ex = (cos(ang) * 70f * s).toFloat(); val ey = (sin(ang) * 16f * s).toFloat()
+        fun satellite() {
+            cv.save(); cv.rotate(-20f, cx, cy)
+            for ((blur, rad) in listOf(7f to 5f, 0f to 3f)) {
+                resetPaint(); p.color = t.ne2; if (blur > 0) p.maskFilter = BlurMaskFilter(blur * s, BlurMaskFilter.Blur.NORMAL)
+                cv.drawCircle(cx + ex, cy + ey, rad * s, p)
+            }
+            cv.restore()
+        }
+        cv.save(); cv.rotate(-20f, cx, cy); ringArc(180f, 180f); cv.restore()
+        if (ey < 0) satellite()
+        resetPaint(); p.color = t.dk
+        p.setShadowLayer(13 * s * 0.8f, -6 * s, -6 * s, t.s2); cv.drawCircle(cx, cy, r, p)
+        p.setShadowLayer(13 * s * 0.8f, 6 * s, 6 * s, t.s1); cv.drawCircle(cx, cy, r, p)
+        resetPaint(); p.shader = RadialGradient(cx - r * 0.4f, cy - r * 0.5f, r * 1.6f, t.dk2, t.dk, Shader.TileMode.CLAMP); cv.drawCircle(cx, cy, r, p)
+        cv.save(); cv.clipPath(Path().apply { addCircle(cx, cy, r, Path.Direction.CW) })
+        for ((dyy, a) in listOf(-14f to 70, 2f to 110, 17f to 60)) {
+            resetPaint(); p.style = Paint.Style.STROKE; p.color = t.ne; p.alpha = a; p.strokeWidth = 1.4f * s; p.strokeCap = Paint.Cap.ROUND
+            cv.drawPath(Path().apply { moveTo(cx - r, cy + dyy * s); quadTo(cx, cy + (dyy + 10f) * s, cx + r, cy + dyy * s) }, p)
+        }
+        cv.restore()
+        cv.save(); cv.rotate(-20f, cx, cy); ringArc(0f, 180f); cv.restore()
+        if (ey >= 0) satellite()
+    }
+
+    // ---------- 3D forecast: current temperature + the whole day's curve ----------
+
+    private fun mix(a: Int, b: Int, f: Float): Int {
+        fun ch(sh: Int) = ((a shr sh and 255) * (1 - f) + (b shr sh and 255) * f).toInt()
+        return Color.rgb(ch(16), ch(8), ch(0))
+    }
+
+    private var skyCur: Sky? = null
+    private var skyPrev: Sky? = null
+    private var skyChangeAt = 0L
+
+    private fun wxName(code: Int) = when (code) {
+        0 -> "Clear"; 1 -> "Mostly clear"; 2 -> "Partly cloudy"; 3 -> "Cloudy"; 45, 48 -> "Fog"
+        in 51..57 -> "Drizzle"; in 61..67, in 80..82 -> "Rain"; in 71..77, 85, 86 -> "Snow"; in 95..99 -> "Thunderstorm"; else -> ""
+    }
+
+    private fun fmtClock(minute: Int): String {
+        val h = (minute / 60) % 24; val m = minute % 60
+        return "%d:%02d %s".format(if (h % 12 == 0) 12 else h % 12, m, if (h < 12) "AM" else "PM")
+    }
+
+    private fun drawForecast(cv: Canvas, now: Calendar, millis: Long, wx: WeatherRepo.Data?) {
+        if (wx == null) {
+            txt(cv, "Forecast", x(30f), y(288f), 12f, t.ink, medium)
+            txt(cv, "Open the app once", x(30f), y(304f), 8.5f, t.mu, regular)
+            txt(cv, "and allow location", x(30f), y(316f), 8.5f, t.mu, regular)
+            return
+        }
+        val temps = wx.temps
+        val hi = temps.maxOrNull()!!; val lo = temps.minOrNull()!!
+        val span = max(1f, hi - lo)
+        val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val isDay = nowMin in wx.sunrise until wx.sunset
+
+        // left: city, 3D icon, temperature, condition, high / low
+        txt(cv, wx.city.uppercase().take(12), x(28f), y(256f), 7f, t.mu, medium, ls = 0.12f)
+        drawWxIcon(cv, wx.code, isDay, x(46f), y(292f), 14f * s, millis)
+        txt(cv, "${Math.round(wx.cur)}°", x(68f), y(304f), 30f, t.ink, thin, ls = -0.02f)
+        txt(cv, wxName(wx.code), x(70f), y(318f), 8f, t.mu, regular)
+        txt(cv, "H ${Math.round(hi)}°  L ${Math.round(lo)}°", x(28f), y(334f), 7.5f, t.mu, regular, ls = 0.03f)
+
+        // the ball travels very slowly from 12am to now (90 s), rests there (15 s), then starts over.
+        // Press and drag on the chart to scrub it yourself; it resumes 4 s after you let go.
+        val scrubActive = scrubbing || (scrubHour >= 0f && millis - scrubEnd < 4000L)
+        if (!scrubActive) scrubHour = -1f
+        val cyc = (max(0L, millis - travelOrigin) % 105000L) / 90000f
+        val prog = cyc.coerceIn(0f, 1f)                              // steady pace, no fast middle
+        val hfNow = (now.get(Calendar.HOUR_OF_DAY) + now.get(Calendar.MINUTE) / 60f).coerceIn(0f, 23f)
+        val hb = if (scrubActive) scrubHour else hfNow * prog
+        val ballMin = (hb * 60f).toInt()
+        val codeAt = if (wx.codes.size >= 24) wx.codes[hb.toInt().coerceIn(0, 23)] else wx.code
+
+        // scene behind the chart follows the time under the ball (cross-fades when it changes)
+        val wellR = rect(146f, 248f, 200f, 92f)
+        val wellPath = rr(wellR, 15f)
+        val sky = skyFor(codeAt, ballMin, wx.sunrise, wx.sunset)
+        if (sky != skyCur) { skyPrev = skyCur; skyCur = sky; skyChangeAt = millis }
+        val fa = ((millis - skyChangeAt) / 600f).coerceIn(0f, 1f)
+        cv.save(); cv.clipPath(wellPath)
+        val pv = skyPrev
+        if (pv != null && fa < 1f) {
+            drawSky(cv, wellR, pv, codeAt, ballMin, wx.sunrise, wx.sunset, millis)
+            cv.saveLayerAlpha(wellR, (fa * 255).toInt()); drawSky(cv, wellR, sky, codeAt, ballMin, wx.sunrise, wx.sunset, millis); cv.restore()
+        } else drawSky(cv, wellR, sky, codeAt, ballMin, wx.sunrise, wx.sunset, millis)
+        cv.restore()
+        insetShade(cv, wellPath, wellR, 4f, 9f)
+        val lightText = sky == Sky.NIGHT || sky == Sky.RAIN || sky == Sky.THUNDER || sky == Sky.SUNSET
+        val txMain = if (lightText) Color.WHITE else t.ink
+        val txSoft = if (lightText) 0xCCFFFFFF.toInt() else t.mu
+
+        val hrs = intArrayOf(0, 3, 6, 9, 12, 15, 18, 21, 23)
+        val vals = FloatArray(hrs.size) { temps[hrs[it]] }
+        val vHi = vals.maxOrNull()!!; val vLo = vals.minOrNull()!!; val vSpan = max(1f, vHi - vLo)
+        val x0 = 162f; val x1 = 332f; val top = 276f; val bot = 316f
+        fun px(hour: Float) = x(x0 + (x1 - x0) * hour / 23f)
+        fun py(v: Float) = y(bot - (v - vLo) / vSpan * (bot - top))
+        val pts = hrs.indices.map { px(hrs[it].toFloat()) to py(vals[it]) }
+        fun ctl(i: Int): List<Float> {       // cubic control points for segment i -> i+1 (Catmull-Rom)
+            val p0 = pts[max(i - 1, 0)]; val p1 = pts[i]; val p2 = pts[i + 1]; val p3 = pts[min(i + 2, pts.size - 1)]
+            return listOf(p1.first + (p2.first - p0.first) / 6f, p1.second + (p2.second - p0.second) / 6f,
+                p2.first - (p3.first - p1.first) / 6f, p2.second - (p3.second - p1.second) / 6f)
+        }
+        val line = Path().apply {
+            moveTo(pts[0].first, pts[0].second)
+            for (i in 0 until pts.size - 1) { val c = ctl(i); cubicTo(c[0], c[1], c[2], c[3], pts[i + 1].first, pts[i + 1].second) }
+        }
+        fun stroke(w: Float, col: Int, dx: Float = 0f, dy: Float = 0f, blur: Float = 0f, alpha: Int = 255) {
+            cv.save(); cv.translate(dx * s, dy * s)
+            resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = w * s; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND; p.color = col; p.alpha = alpha
+            if (blur > 0) p.maskFilter = BlurMaskFilter(blur * s, BlurMaskFilter.Blur.NORMAL)
+            cv.drawPath(line, p); cv.restore()
+        }
+        fun tube() {
+            stroke(6.4f, t.s1, 2.4f, 3f, 2.6f, 200)      // shadow, bottom-right
+            stroke(6.4f, t.s2, -1.8f, -1.8f, 1.6f)       // highlight, top-left
+            stroke(5.4f, t.bg)                           // the raised tube
+            stroke(5.4f, t.s1, 0f, 0.9f, 1.4f, 70)       // underside shading
+            stroke(1.1f, t.s1, 0f, 0.3f, 0f, 120)        // groove along the centre
+            stroke(1.2f, t.s2, 0f, -1.3f, 0f, 200)       // glint on top
+        }
+        var seg = 0; for (i in 0 until hrs.size - 1) if (hb >= hrs[i]) seg = i
+        val u = (hb - hrs[seg]) / (hrs[seg + 1] - hrs[seg]).toFloat()
+        val c = ctl(seg); val a0 = pts[seg]; val a1 = pts[seg + 1]; val iu = 1 - u
+        val mx = iu * iu * iu * a0.first + 3 * iu * iu * u * c[0] + 3 * iu * u * u * c[2] + u * u * u * a1.first
+        val my = iu * iu * iu * a0.second + 3 * iu * iu * u * c[1] + 3 * iu * u * u * c[3] + u * u * u * a1.second
+
+        for ((h6, lbl) in listOf(0 to "12a", 6 to "6a", 12 to "12p", 18 to "6p")) {
+            resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = s; p.color = txSoft; p.alpha = 50
+            cv.drawLine(px(h6.toFloat()), y(top - 14f), px(h6.toFloat()), y(bot + 4f), p)
+            txt(cv, lbl, px(h6.toFloat()), y(334f), 6.5f, txSoft, regular, align = Paint.Align.CENTER)
+        }
+        cv.save(); cv.clipPath(wellPath)
+        cv.save(); cv.clipRect(wellR.left, wellR.top, mx, wellR.bottom); tube(); cv.restore()                      // travelled: solid
+        cv.save(); cv.clipRect(mx, wellR.top, wellR.right, wellR.bottom); cv.saveLayerAlpha(null, 80); tube(); cv.restore(); cv.restore()   // ahead: faint
+        cv.restore()
+        for (i in hrs.indices) {
+            val past = hrs[i] <= hb
+            resetPaint(); p.color = t.bg; p.alpha = if (past) 255 else 110; p.setShadowLayer(3f * s, 1.5f * s, 2f * s, t.s1); cv.drawCircle(pts[i].first, pts[i].second, 3.2f * s, p)
+            if (hrs[i] % 6 == 0 || hrs[i] == 23) txt(cv, "${Math.round(vals[i])}°", pts[i].first, pts[i].second + 11f * s, 7.5f, txMain, medium, align = Paint.Align.CENTER, alpha = if (past) 255 else 150)
+        }
+        // the ball
+        resetPaint(); p.color = t.dk; p.setShadowLayer(4f * s, 2f * s, 2.5f * s, t.s1); cv.drawCircle(mx, my, 5.2f * s, p)
+        resetPaint(); p.shader = RadialGradient(mx - 1.6f * s, my - 2f * s, 7f * s, t.ne2, t.dk, Shader.TileMode.CLAMP); cv.drawCircle(mx, my, 4.5f * s, p)
+        // time + temperature bubble that rides with it
+        val i0 = hb.toInt().coerceIn(0, 22); val fr = hb - i0
+        val vAt = temps[i0] * (1 - fr) + temps[i0 + 1] * fr
+        val label = "${fmtClock(ballMin)}  ${Math.round(vAt)}°"
+        val bw = (textW(label, 7.5f, medium) + 12f) * s; val bh = 14f * s
+        val bx = mx.coerceIn(wellR.left + bw / 2 + 4 * s, wellR.right - bw / 2 - 4 * s)
+        var btop = my - 9f * s - bh
+        if (btop < wellR.top + 3 * s) btop = my + 10f * s
+        val br = RectF(bx - bw / 2, btop, bx + bw / 2, btop + bh)
+        resetPaint(); p.color = t.dk; p.setShadowLayer(3f * s, 1.5f * s, 2f * s, t.s1); cv.drawRoundRect(br, 7f * s, 7f * s, p)
+        txt(cv, label, bx, btop + bh - 4f * s, 7.5f, t.ne2, medium, align = Paint.Align.CENTER)
+    }
+
+    // ---------- weather scene behind the chart ----------
+
+    private enum class Sky { SUNRISE, DAY, SUNSET, NIGHT, CLOUD, RAIN, THUNDER, SNOW, FOG }
+
+    private fun skyFor(code: Int, nowMin: Int, rise: Int, set: Int): Sky = when {
+        code in 95..99 -> Sky.THUNDER
+        code in 51..67 || code in 80..82 -> Sky.RAIN
+        code in 71..77 || code == 85 || code == 86 -> Sky.SNOW
+        code == 45 || code == 48 -> Sky.FOG
+        Math.abs(nowMin - rise) <= 50 -> Sky.SUNRISE
+        Math.abs(nowMin - set) <= 50 -> Sky.SUNSET
+        nowMin < rise || nowMin >= set -> Sky.NIGHT
+        code == 3 -> Sky.CLOUD
+        else -> Sky.DAY
+    }
+
+    private fun insetShade(cv: Canvas, path: Path, bounds: RectF, d: Float, blur: Float) {
+        cv.save(); cv.clipPath(path)
+        val big = 200f * s
+        val frame = Path().apply {
+            addRect(bounds.left - big, bounds.top - big, bounds.right + big, bounds.bottom + big, Path.Direction.CW)
+            addPath(path); fillType = Path.FillType.EVEN_ODD
+        }
+        resetPaint(); p.color = t.s1; p.setShadowLayer(blur * s * 0.8f, d * s, d * s, t.s1); cv.drawPath(frame, p)
+        resetPaint(); p.color = t.s2; p.setShadowLayer(blur * s * 0.8f, -d * s, -d * s, t.s2); cv.drawPath(frame, p)
+        cv.restore()
+    }
+
+    private fun drawSky(cv: Canvas, r: RectF, sky: Sky, code: Int, nowMin: Int, rise: Int, set: Int, millis: Long) {
+        val w = r.width(); val h = r.height()
+        val (c1, c2) = when (sky) {
+            Sky.SUNRISE -> 0xFFFFD9A8.toInt() to 0xFFFF8F6B.toInt()
+            Sky.DAY -> 0xFF9CD3FF.toInt() to 0xFFE6F5FF.toInt()
+            Sky.SUNSET -> 0xFF5B4FA8.toInt() to 0xFFFF8A5C.toInt()
+            Sky.NIGHT -> 0xFF0A0D24.toInt() to 0xFF1D2552.toInt()
+            Sky.CLOUD -> 0xFFB4BCCB.toInt() to 0xFFDDE2EB.toInt()
+            Sky.RAIN -> 0xFF5E6881.toInt() to 0xFF8C97AD.toInt()
+            Sky.THUNDER -> 0xFF2A3040.toInt() to 0xFF4C566C.toInt()
+            Sky.SNOW -> 0xFFC8D3E4.toInt() to 0xFFEEF3FA.toInt()
+            Sky.FOG -> 0xFFC3C9D4.toInt() to 0xFFE3E6EC.toInt()
+        }
+        resetPaint(); p.shader = LinearGradient(0f, r.top, 0f, r.bottom, c1, c2, Shader.TileMode.CLAMP); cv.drawRect(r, p)
+
+        fun glowSun(cx: Float, cy: Float, rad: Float, core: Int) {
+            resetPaint(); p.color = 0xFFFFC46B.toInt(); p.alpha = 130; p.maskFilter = BlurMaskFilter(rad * 1.1f, BlurMaskFilter.Blur.NORMAL); cv.drawCircle(cx, cy, rad * 1.7f, p)
+            resetPaint(); p.shader = RadialGradient(cx - rad * .3f, cy - rad * .3f, rad * 1.4f, 0xFFFFF3C4.toInt(), core, Shader.TileMode.CLAMP); cv.drawCircle(cx, cy, rad, p)
+        }
+        fun cloudBlob(cx: Float, cy: Float, rad: Float, col: Int, a: Int) {
+            resetPaint(); p.color = col; p.alpha = a
+            cv.drawCircle(cx - rad * .6f, cy + rad * .1f, rad * .5f, p); cv.drawCircle(cx, cy - rad * .15f, rad * .65f, p)
+            cv.drawCircle(cx + rad * .65f, cy + rad * .08f, rad * .48f, p); cv.drawRoundRect(RectF(cx - rad * 1.1f, cy + rad * .05f, cx + rad * 1.15f, cy + rad * .6f), rad * .3f, rad * .3f, p)
+        }
+        fun drift(i: Int, speed: Float) = r.left - 30 * s + ((millis * speed / 1000f * s + i * w * .45f) % (w + 60 * s))
+        fun rain(n: Int, alpha: Int) {
+            for (i in 0 until n) {
+                val ph = ((millis / 650f) + i * 0.137f) % 1f
+                val rx = r.left + ((i * 53) % 100) / 100f * (w + 14 * s) - ph * 7 * s
+                val ry = r.top + ph * (h + 8 * s) - 4 * s
+                resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * s; p.strokeCap = Paint.Cap.ROUND; p.color = Color.WHITE; p.alpha = alpha
+                cv.drawLine(rx, ry, rx - 2.5f * s, ry + 7 * s, p)
+            }
+        }
+        when (sky) {
+            Sky.SUNRISE -> {
+                val k = ((nowMin - (rise - 50)) / 100f).coerceIn(0f, 1f)                 // sun climbs over the horizon
+                glowSun(r.left + w * 0.2f, r.bottom + 8 * s - k * 24 * s, 11 * s, 0xFFFFA24A.toInt())
+                resetPaint(); p.color = 0xFFC9603E.toInt(); p.alpha = 90; cv.drawRect(r.left, r.bottom - 7 * s, r.right, r.bottom, p)
+            }
+            Sky.SUNSET -> {
+                val k = ((nowMin - (set - 50)) / 100f).coerceIn(0f, 1f)                  // sun sinks
+                glowSun(r.right - w * 0.2f, r.bottom - 18 * s + k * 24 * s, 11 * s, 0xFFFF7A3D.toInt())
+                resetPaint(); p.color = 0xFF2B1F4F.toInt(); p.alpha = 110; cv.drawRect(r.left, r.bottom - 7 * s, r.right, r.bottom, p)
+            }
+            Sky.DAY -> {
+                glowSun(r.right - 26 * s, r.top + 17 * s, 10 * s, 0xFFFFB347.toInt())
+                if (code == 2) { cloudBlob(drift(0, 7f), r.top + h * .26f, 9 * s, Color.WHITE, 230); cloudBlob(drift(1, 5f), r.top + h * .6f, 7 * s, Color.WHITE, 200) }
+            }
+            Sky.NIGHT -> {
+                for (i in 0 until 16) {
+                    val sx = r.left + ((i * 71) % 100) / 100f * w; val sy = r.top + ((i * 37) % 80) / 100f * h
+                    val a = (0.3f + 0.7f * sin(millis / (400f + i * 37f) + i)).coerceIn(0f, 1f)
+                    resetPaint(); p.color = 0xFFFFF6D0.toInt(); p.alpha = (a * 230).toInt(); cv.drawCircle(sx, sy, (0.7f + (i % 3) * 0.4f) * s, p)
+                }
+                val mx0 = r.right - 22 * s; val my0 = r.top + 14 * s
+                val cres = Path().apply { addCircle(mx0, my0, 7 * s, Path.Direction.CW) }
+                cres.op(Path().apply { addCircle(mx0 + 3 * s, my0 - 2.5f * s, 6 * s, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+                resetPaint(); p.color = 0xFFFFF0B8.toInt(); cv.drawPath(cres, p)
+                if (code >= 2) { cloudBlob(drift(0, 5f), r.top + h * .24f, 9 * s, 0xFF2C3568.toInt(), 200); cloudBlob(drift(1, 4f), r.top + h * .62f, 7 * s, 0xFF232B58.toInt(), 190) }
+            }
+            Sky.CLOUD -> { for (i in 0 until 5) cloudBlob(drift(i, 6f + i * 2f), r.top + h * (0.14f + (i * 0.21f) % 0.72f), (8 + i % 2 * 3) * s, Color.WHITE, 215) }
+            Sky.FOG -> {
+                for (i in 0 until 4) {
+                    resetPaint(); p.color = Color.WHITE; p.alpha = 150; p.maskFilter = BlurMaskFilter(5 * s, BlurMaskFilter.Blur.NORMAL)
+                    val off = ((millis / 60f * s + i * 40 * s) % (w * 0.6f))
+                    cv.drawRoundRect(RectF(r.left - 30 * s + off, r.top + (12 + i * 20) * s, r.left + w * 0.7f + off, r.top + (24 + i * 20) * s), 5 * s, 5 * s, p)
+                }
+            }
+            Sky.RAIN -> { for (i in 0 until 3) cloudBlob(drift(i, 4f), r.top + 4 * s, 11 * s, 0xFF4A5368.toInt(), 235); rain(26, 150) }
+            Sky.THUNDER -> {
+                for (i in 0 until 3) cloudBlob(drift(i, 4f), r.top + 4 * s, 11 * s, 0xFF1E2330.toInt(), 245)
+                rain(30, 120)
+                val cyc = millis / 4200L; val ph = millis % 4200L
+                val flash = when { ph < 90 -> 1f - ph / 90f; ph in 200..290 -> 0.8f * (1f - (ph - 200) / 90f); else -> 0f }
+                if (flash > 0f) {
+                    resetPaint(); p.color = Color.WHITE; p.alpha = (flash * 140).toInt(); cv.drawRect(r, p)
+                    val bx = r.left + (((cyc * 37) % 60) + 20) / 100f * w
+                    val bolt = Path().apply {
+                        val k = h / 56f
+                        moveTo(bx, r.top + 6 * s * k); lineTo(bx - 5 * s, r.top + 22 * s * k); lineTo(bx + 1 * s, r.top + 22 * s * k)
+                        lineTo(bx - 7 * s, r.top + 44 * s * k); lineTo(bx + 4 * s, r.top + 27 * s * k); lineTo(bx - 2 * s, r.top + 27 * s * k); lineTo(bx + 5 * s, r.top + 6 * s * k); close()
+                    }
+                    resetPaint(); p.color = 0xFFFFF3A0.toInt(); p.alpha = (flash * 255).toInt(); p.maskFilter = BlurMaskFilter(3 * s, BlurMaskFilter.Blur.NORMAL); cv.drawPath(bolt, p)
+                    resetPaint(); p.color = Color.WHITE; p.alpha = (flash * 255).toInt(); cv.drawPath(bolt, p)
+                }
+            }
+            Sky.SNOW -> {
+                for (i in 0 until 22) {
+                    val ph = ((millis / 2600f) + i * 0.173f) % 1f
+                    val fx = r.left + ((i * 47) % 100) / 100f * w + sin(millis / 500f + i) * 3 * s
+                    val fy = r.top + ph * (h + 6 * s) - 3 * s
+                    resetPaint(); p.color = Color.WHITE; p.alpha = 230; cv.drawCircle(fx, fy, (1f + (i % 3) * 0.5f) * s, p)
+                }
+            }
+        }
+    }
+
+    /** Small 3D weather glyphs: shaded spheres and layered clouds. r is the icon radius in pixels. */
+    private fun drawWxIcon(cv: Canvas, code: Int, isDay: Boolean, cx: Float, cy: Float, r: Float, millis: Long) {
+        fun sphere(x0: Float, y0: Float, rad: Float, c1: Int, c2: Int) {
+            resetPaint(); p.shader = RadialGradient(x0 - rad * .35f, y0 - rad * .4f, rad * 1.5f, c1, c2, Shader.TileMode.CLAMP); cv.drawCircle(x0, y0, rad, p)
+        }
+        fun sun(x0: Float, y0: Float, rad: Float) {
+            resetPaint(); p.color = 0xFFFFB347.toInt(); p.alpha = 120; p.maskFilter = BlurMaskFilter(rad * .6f, BlurMaskFilter.Blur.NORMAL); cv.drawCircle(x0, y0, rad * 1.3f, p)
+            val rot = (millis % 12000L) / 12000f * 360f
+            for (i in 0 until 8) {
+                val a = Math.toRadians((i * 45f + rot).toDouble())
+                resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = rad * .16f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFFFFD36B.toInt()
+                cv.drawLine(x0 + (cos(a) * rad * 1.3f).toFloat(), y0 + (sin(a) * rad * 1.3f).toFloat(), x0 + (cos(a) * rad * 1.65f).toFloat(), y0 + (sin(a) * rad * 1.65f).toFloat(), p)
+            }
+            sphere(x0, y0, rad, 0xFFFFE9A0.toInt(), 0xFFFF9A3D.toInt())
+        }
+        fun moon(x0: Float, y0: Float, rad: Float) {
+            sphere(x0, y0, rad, 0xFFFBF8EE.toInt(), 0xFF9C98B4.toInt())
+            resetPaint(); p.color = 0xFF7E7A98.toInt(); p.alpha = 70
+            cv.drawCircle(x0 + rad * .3f, y0 - rad * .2f, rad * .22f, p); cv.drawCircle(x0 - rad * .25f, y0 + rad * .3f, rad * .3f, p); cv.drawCircle(x0 + rad * .35f, y0 + rad * .4f, rad * .14f, p)
+        }
+        fun cloud(x0: Float, y0: Float, rad: Float) {
+            val c = Path().apply {
+                addCircle(x0 - rad * .55f, y0 + rad * .1f, rad * .5f, Path.Direction.CW); addCircle(x0 + rad * .05f, y0 - rad * .22f, rad * .66f, Path.Direction.CW)
+                addCircle(x0 + rad * .66f, y0 + rad * .06f, rad * .46f, Path.Direction.CW)
+                addRoundRect(RectF(x0 - rad * 1.05f, y0 + rad * .02f, x0 + rad * 1.12f, y0 + rad * .56f), rad * .27f, rad * .27f, Path.Direction.CW)
+            }
+            resetPaint(); p.shader = LinearGradient(0f, y0 - rad * .9f, 0f, y0 + rad * .6f, Color.WHITE, 0xFFB7BFD8.toInt(), Shader.TileMode.CLAMP)
+            p.setShadowLayer(rad * .4f, 0f, rad * .25f, 0x66000000); cv.drawPath(c, p)
+        }
+        fun night(x0: Float, y0: Float, rad: Float, withCloud: Boolean) {
+            val br = rad * 1.0f
+            resetPaint(); p.shader = RadialGradient(x0 - br * .3f, y0 - br * .4f, br * 1.5f, 0xFF222B5C.toInt(), 0xFF0B0E22.toInt(), Shader.TileMode.CLAMP)
+            p.setShadowLayer(br * .3f, br * .1f, br * .16f, t.s1); cv.drawCircle(x0, y0, br, p)
+            val mr = if (withCloud) br * .42f else br * .5f
+            val mx0 = x0 - br * (if (withCloud) .3f else .12f); val my0 = y0 - br * (if (withCloud) .22f else -.02f)
+            val crescent = Path().apply { addCircle(mx0, my0, mr, Path.Direction.CW) }
+            crescent.op(Path().apply { addCircle(mx0 + mr * .55f, my0 - mr * .4f, mr * .85f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+            resetPaint(); p.shader = RadialGradient(mx0 - mr * .4f, my0 - mr * .2f, mr * 1.8f, 0xFFFFF6D0.toInt(), 0xFFE2C46E.toInt(), Shader.TileMode.CLAMP); cv.drawPath(crescent, p)
+            val stars = listOf(Triple(.52f, -.5f, .12f), Triple(.64f, .1f, .08f), Triple(-.55f, -.55f, .08f), Triple(.12f, .62f, .07f))
+            for ((i, st) in stars.withIndex()) {
+                if (withCloud && i > 1) continue
+                val a = (0.45f + 0.55f * sin(millis / 330f + i * 2.1f)).coerceIn(0f, 1f)
+                val sx = x0 + st.first * br; val sy = y0 + st.second * br; val sz = st.third * br
+                resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = sz * .38f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFFFFF6D0.toInt(); p.alpha = (a * 255).toInt()
+                cv.drawLine(sx - sz, sy, sx + sz, sy, p); cv.drawLine(sx, sy - sz, sx, sy + sz, p)
+            }
+            if (withCloud) cloud(x0 + br * .22f, y0 + br * .3f, br * .58f)
+        }
+        fun drops(snow: Boolean) {
+            for (i in 0 until 3) {
+                val ph = ((millis / (if (snow) 22f else 9f) + i * 37f) % 40f) / 40f
+                val dx = cx + (i - 1) * r * .6f + if (snow) sin(millis / 400f + i) * r * .1f else 0f
+                val dy = cy + r * .7f + ph * r * .8f
+                resetPaint(); p.color = if (snow) Color.WHITE else t.ne; p.alpha = ((1f - ph) * 255).toInt()
+                if (snow) cv.drawCircle(dx, dy, r * .1f, p)
+                else { p.style = Paint.Style.STROKE; p.strokeWidth = r * .1f; p.strokeCap = Paint.Cap.ROUND; cv.drawLine(dx, dy, dx - r * .1f, dy + r * .22f, p) }
+            }
+        }
+        when (code) {
+            0, 1 -> if (isDay) sun(cx, cy, r * .62f) else night(cx, cy, r, false)
+            2 -> if (isDay) { sun(cx - r * .35f, cy - r * .3f, r * .45f); cloud(cx + r * .2f, cy + r * .2f, r * .62f) } else night(cx, cy, r, true)
+            3 -> cloud(cx, cy, r * .75f)
+            45, 48 -> { cloud(cx, cy - r * .2f, r * .7f)
+                for (i in 0 until 2) { resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = r * .1f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFFB7BFD8.toInt(); cv.drawLine(cx - r * .7f, cy + r * (.55f + i * .25f), cx + r * .7f, cy + r * (.55f + i * .25f), p) } }
+            in 51..67, in 80..82 -> { cloud(cx, cy - r * .25f, r * .7f); drops(false) }
+            in 71..77, 85, 86 -> { cloud(cx, cy - r * .25f, r * .7f); drops(true) }
+            else -> { cloud(cx, cy - r * .25f, r * .7f)
+                resetPaint(); p.color = 0xFFFFD36B.toInt()
+                cv.drawPath(Path().apply { moveTo(cx + r * .1f, cy + r * .25f); lineTo(cx - r * .25f, cy + r * .75f); lineTo(cx, cy + r * .75f); lineTo(cx - r * .15f, cy + r * 1.2f); lineTo(cx + r * .35f, cy + r * .6f); lineTo(cx + r * .1f, cy + r * .6f); close() }, p) }
+        }
+    }
+
     // ---------- live layer ----------
 
-    fun drawLive(cv: Canvas, now: Calendar, millis: Long, sprite: Bitmap?) {
+    fun drawLive(cv: Canvas, now: Calendar, millis: Long, sprite: Bitmap?, wx: WeatherRepo.Data? = null) {
         val h = now.get(Calendar.HOUR_OF_DAY); val m = now.get(Calendar.MINUTE); val sec = now.get(Calendar.SECOND)
         fun two(n: Int) = n.toString().padStart(2, '0')
         val days = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
-        txt(cv, two(h), x(16f), y(34f) + 0.85f * 84 * s, 84f, t.ink, thin, ls = -0.04f)
-        txt(cv, days[now.get(Calendar.DAY_OF_WEEK) - 1], x(24f), y(112f) + 0.93f * 32 * s, 32f, t.mu, lightIt, ls = 0.01f)
-        txt(cv, "${now.get(Calendar.YEAR)}-${two(now.get(Calendar.MONTH) + 1)}-${two(now.get(Calendar.DAY_OF_MONTH))}",
-            x(10f), y(150f) + 10.2f * s, 11f, t.ink, regular, ls = 0.08f, alpha = 204)
-        txt(cv, two(m), x(82f), y(134f) + 0.85f * 84 * s, 84f, t.ink, thin, ls = -0.04f)
+        // digits inside the two big pills, blinking colon dots between them
+        val bigSize = 58f
+        txt(cv, two(h), x(54f), y(108f), bigSize, t.ink, thin, ls = -0.02f, align = Paint.Align.CENTER)
+        txt(cv, two(m), x(146f), y(108f), bigSize, t.ink, thin, ls = -0.02f, align = Paint.Align.CENTER)
+        resetPaint(); p.color = t.ink; p.alpha = if (sec % 2 == 0) 255 else 70
+        cv.drawCircle(x(100f), y(78f), 2.6f * s, p); cv.drawCircle(x(100f), y(98f), 2.6f * s, p)
+        val mon = arrayOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+        txt(cv, days[now.get(Calendar.DAY_OF_WEEK) - 1], x(60f), y(166f), 15f, t.ink, lightIt, align = Paint.Align.CENTER, alpha = 225)
+        txt(cv, "${now.get(Calendar.DAY_OF_MONTH)} ${mon[now.get(Calendar.MONTH)]} ${now.get(Calendar.YEAR)}",
+            x(150f), y(164.5f), 8.5f, t.ink, medium, ls = 0.08f, align = Paint.Align.CENTER, alpha = 225)
+
+        // greeting with the owner's name, in the free space under the date pills
+        val gh = now.get(Calendar.HOUR_OF_DAY)
+        val greet = (if (gh < 12) "Good morning" else if (gh < 17) "Good afternoon" else if (gh < 21) "Good evening" else "Good night") + ", "
+        val name = owner.trim()
+        val greetFull = if (name.isEmpty()) greet.removeSuffix(", ") else greet
+        val gw = textW(greetFull, 12f, lightIt) + (if (name.isEmpty()) 0f else textW(name, 12f, medium))
+        val gx = 100f - gw / 2f
+        txt(cv, greetFull, x(gx), y(211.5f), 12f, t.mu, lightIt)
+        if (name.isNotEmpty()) txt(cv, name, x(gx + textW(greetFull, 12f, lightIt)), y(211.5f), 12f, t.ink, medium)
 
         // timing: share of the day gone, with an animated wave on top of the fill
         val pct = Math.round((h * 60 + m) / 14.4f)
         val well = rect(210f, 56f, 50f, 148f)
-        val clip = rr(well, 28f)
+        val clip = rr(well, 15f)
         val fillH = well.height() * (max(14f, pct * 1.2f).coerceAtMost(100f) / 100f)
         val surface = well.bottom - fillH
         cv.save(); cv.clipPath(clip)
@@ -405,55 +825,32 @@ class SoftRenderer(var t: SoftTheme) {
         hand((sec + ms) * 6f, -8f, 50f, 1.2f, 0xFFFF6B8A.toInt())
         resetPaint(); p.color = t.ne2; cv.drawCircle(cx, cy, 4.5f * s, p)
 
+        // faint twinkling stars in the empty space
+        for (i in 0 until 18) {
+            val sx = 20f + (i * 97 % 330); val sy = 580f + (i * 53 % 190)
+            if (sx > 170f && sy < 600f) continue
+            val tw = 0.5f + 0.5f * sin(2 * PI * ((millis % (2600L + i * 170L)) / (2600f + i * 170f))).toFloat()
+            resetPaint(); p.color = t.ne; p.alpha = (30 + 110 * tw).toInt()
+            cv.drawCircle(x(sx), y(sy, 2), (0.9f + (i % 3) * 0.5f) * s, p)
+        }
+
+        drawRocket(cv, millis)
+        drawPlanet(cv, millis)
+        drawForecast(cv, now, millis, wx)
+
         // astronaut floats up and tilts, 6s loop
         sprite?.let {
             val f = (0.5f - 0.5f * cos(2 * PI * ((millis % 6000L) / 6000f)).toFloat())
             val m0 = 24f * s
             val cxs = x(200f + 75f); val cys = y(404f + 75f, 1)
             cv.save()
-            cv.translate(0f, -8f * s * f)
-            cv.rotate(2f * f, cxs, cys)
+            val jt = jumpT
+            val jy = if (jt in 0f..1f) 4f * jt * (1f - jt) * 120f else 0f      // parabola, 120 design px high
+            val spin = if (jt in 0f..1f) 360f * jt else 0f                      // one full flip in the air
+            cv.translate(0f, -8f * s * f - jy * s)
+            cv.rotate(2f * f + spin, cxs, cys)
             cv.drawBitmap(it, x(200f) - m0, y(404f, 1) - m0, null)
             cv.restore()
         }
-    }
-
-    // ---------- tap targets ----------
-
-    fun hits(): List<Triple<RectF, String, Float>> = listOf(
-        Triple(rect(288f, 46f + 20.5f, 70f, 42f), "messages", 36f),
-        Triple(rect(288f, 46f + 105.5f, 70f, 42f), "calculator", 36f),
-        Triple(rect(14f, 236f, 172f, 76f), "drawer", 34f),
-        Triple(rect(200f, 236f, 74f, 74f), "photos", 26f),
-        Triple(rect(288f, 236f, 74f, 74f), "contacts", 26f),
-        Triple(rect(14f, 510f, 156f, 156f, 2), "clock", 38f),
-        Triple(rect(200f, 606f, 158f, 66f, 2), "browser", 33f),
-        Triple(rect(14f, 694f, 82f, 82f, 3), "phone", 28f),
-        Triple(rect(274f, 694f, 82f, 82f, 3), "camera", 28f),
-        Triple(rect(130f, 694f + 19f, 110f, 44f, 3), "drawer", 22f)
-    ) + (0 until 7).map { Triple(rect(26f + it * 46f, 330f + 14f, 42f, 56f, 1), "day:$it", 14f) }
-
-    // ---------- lock-screen wallpaper in the same theme ----------
-
-    fun lockWallpaper(w: Int, h: Int): Bitmap {
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(bmp)
-        s = w / designW; ox = 0f; oy = 0f; dy.fill(0f)
-        cv.drawPaint(Paint().apply {
-            shader = LinearGradient(0f, 0f, 0f, h.toFloat(), t.bg, blend(t.bg, t.s1, 0.35f), Shader.TileMode.CLAMP)
-        })
-        // lower half: neon space widget, astronaut, and a soft raised pill, leaving the top free for the system clock
-        val top = (h / s) * 0.60f
-        drawNeon(cv, 14f, top)
-        raised(cv, rect(200f, top, 74f, 76f), 26f)
-        raised(cv, rect(288f, top, 70f, 76f), 26f)
-        val sprite = buildAstronaut()
-        cv.drawBitmap(sprite, x(200f) - 24f * s, y(top + 96f) - 24f * s, null)
-        return bmp
-    }
-
-    private fun blend(a: Int, b: Int, f: Float): Int {
-        fun ch(sh: Int) = ((a shr sh and 255) * (1 - f) + (b shr sh and 255) * f).toInt()
-        return Color.rgb(ch(16), ch(8), ch(0))
     }
 }

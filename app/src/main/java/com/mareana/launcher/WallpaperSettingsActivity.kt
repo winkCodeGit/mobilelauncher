@@ -53,11 +53,26 @@ abstract class BaseWallpaperSettings(private val design: WallDesign) : AppCompat
                 runCatching { startActivity(i) }.onFailure { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) }
             }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(16) })
+        if (design == WallDesign.SOFT) {
+            val prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE)
+            col.addView(TextView(this).apply { text = "Your name (shown in the greeting)"; textSize = 13f; setTextColor(Color.parseColor("#343741")); typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, dp(16), 0, dp(4)) })
+            col.addView(android.widget.EditText(this).apply {
+                setText(prefs.getString("owner_name", "Fahad")); hint = "Leave empty for no name"; setSingleLine(true)
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) { prefs.edit().putString("owner_name", s?.toString()?.take(20) ?: "").apply() }
+                })
+            })
+            col.addView(TextView(this).apply { text = "The forecast card uses your approximate location (coarse, 2 decimals) to show today's temperature."; textSize = 12f; setTextColor(Color.parseColor("#69707D")); setPadding(0, dp(12), 0, 0) })
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION), 7)
+        }
         setContentView(scroll)
     }
 }
 
 class SoftWallpaperSettings : BaseWallpaperSettings(WallDesign.SOFT)
-class AuroraWallpaperSettings : BaseWallpaperSettings(WallDesign.AURORA)
 class SplitWallpaperSettings : BaseWallpaperSettings(WallDesign.SPLIT)
-class AvengersWallpaperSettings : BaseWallpaperSettings(WallDesign.AVENGERS)
+class KrishnaWallpaperSettings : BaseWallpaperSettings(WallDesign.KRISHNA)
