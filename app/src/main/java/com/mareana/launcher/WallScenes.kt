@@ -176,7 +176,7 @@ class SplitScene(private val ctx: Context, idx: Int) : WallScene {
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); cv.drawText(s2, 69f + 3f, y, p) }
         small(DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1].substring(0, 3).uppercase(), 92f)
         p.reset(); p.isAntiAlias = true; p.color = t.d; cv.drawRoundRect(RectF(30f, 103f, 108f, 181f), 3f, 3f, p)
-        p.color = t.a2; p.textSize = 40f; p.typeface = tf(40); p.textAlign = Paint.Align.CENTER
+        p.color = t.a2; p.textSize = 40f; p.typeface = tf(40); p.textAlign = Paint.Align.CENTER; p.letterSpacing = 0f
         cv.drawText(cal.get(Calendar.DAY_OF_MONTH).toString(), 69f, 142f + 14f, p)
         small(MONTHS[cal.get(Calendar.MONTH)].uppercase(), 205f)
 
@@ -202,11 +202,13 @@ class SplitScene(private val ctx: Context, idx: Int) : WallScene {
         val hr = cal.get(Calendar.HOUR_OF_DAY); val mi = cal.get(Calendar.MINUTE)
         val top = H - 281f
         p.reset(); p.isAntiAlias = true; p.color = t.ta; p.textSize = 38f; p.typeface = Typeface.create("cursive", Typeface.ITALIC)
+        p.letterSpacing = 0f; p.textAlign = Paint.Align.LEFT   // Paint.reset() keeps these from the date labels
         cv.drawText("${if (hr % 12 == 0) 12 else hr % 12}:${two(mi)}", 28f, top + 32f, p)
         val lines = listOf(DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1], "${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.YEAR)}",
             "Battery : ${bat.first}%${if (bat.second) " ⚡" else ""}", "Day : ${Math.round((hr * 60 + mi) / 14.4f)}% gone")
         lines.forEachIndexed { i, l ->
             p.reset(); p.isAntiAlias = true; p.color = withAlpha(t.ta, .85f); p.textSize = 13f; p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            p.letterSpacing = 0f; p.textAlign = Paint.Align.LEFT
             cv.drawText(l, 28f, top + 62f + i * 20.8f, p)
         }
 

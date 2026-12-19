@@ -17,10 +17,12 @@ enum class WallDesign(val key: String, val title: String, val blurb: String, val
     SPLIT("split", "Split", "Two-tone split with an emblem, date block, analog clock and live info", SplitWallpaperService::class.java, SplitWallpaperSettings::class.java),
     AURORA("aurora", "Aurora Dial", "Drifting aurora colours, a giant clock, glass cards and a glowing hour dial", AuroraWallpaperService::class.java, AuroraWallpaperSettings::class.java),
     AVENGERS("avengers", "Avengers", "Hero themes (Iron, Shield, Storm, Rage, Vibranium) with a clock, mission card and spinning emblem", AvengersWallpaperService::class.java, AvengersWallpaperSettings::class.java),
-    KRISHNA("krishna", "Krishna", "Flute-playing silhouette on a glowing moon, twinkling stars and a mantra that pops up word by word. Tap to replay the mantra", KrishnaWallpaperService::class.java, KrishnaWallpaperSettings::class.java);
+    MOSQUE("mosque", "Noor Mosque", "Six animated mosque artworks and a collage: glowing lights, fountains, birds, clouds, stars, Islamic date and calligraphy that appears word by word. Tap to replay", MosqueWallpaperService::class.java, MosqueWallpaperSettings::class.java),
+    KRISHNA("krishna", "Krishna", "Flute-playing silhouette on a glowing moon, twinkling stars and a mantra that pops up word by word. Tap to replay the mantra", KrishnaWallpaperService::class.java, KrishnaWallpaperSettings::class.java),
+    DEV("dev", "Dev Terminal", "For software engineers: a code editor that types Kotlin, TypeScript, Python and Go, a git branch graph, a build terminal and a status bar. Tap to replay", DevWallpaperService::class.java, DevWallpaperSettings::class.java);
 
     val themes: List<Pair<String, String>>
-        get() = when (this) { SOFT -> SoftScene.NAMES; SPLIT -> SplitScene.NAMES; AURORA -> AuroraScene.NAMES; AVENGERS -> AvengersScene.NAMES; KRISHNA -> KrishnaScene.NAMES }
+        get() = when (this) { SOFT -> SoftScene.NAMES; SPLIT -> SplitScene.NAMES; AURORA -> AuroraScene.NAMES; AVENGERS -> AvengersScene.NAMES; MOSQUE -> MosqueScene.NAMES; KRISHNA -> KrishnaScene.NAMES; DEV -> DevScene.NAMES }
 
     fun scene(ctx: Context, theme: Int): WallScene =
         when (this) {
@@ -28,7 +30,9 @@ enum class WallDesign(val key: String, val title: String, val blurb: String, val
             SPLIT -> SplitScene(ctx, theme)
             AURORA -> AuroraScene(ctx, theme)
             AVENGERS -> AvengersScene(ctx, theme)
+            MOSQUE -> MosqueScene(ctx, MosqueTheme.values()[theme.coerceIn(0, MosqueTheme.values().size - 1)])
             KRISHNA -> KrishnaScene(ctx, KrishnaTheme.values()[theme.coerceIn(0, KrishnaTheme.values().size - 1)])
+            DEV -> DevScene(DevTheme.values()[theme.coerceIn(0, DevTheme.values().size - 1)])
         }
 
     fun theme(ctx: Context): Int = ctx.getSharedPreferences("wallpaper_prefs", Context.MODE_PRIVATE).getInt("theme_$key", 0)
@@ -111,3 +115,5 @@ class SplitWallpaperService : BaseWallpaperService(WallDesign.SPLIT)
 class KrishnaWallpaperService : BaseWallpaperService(WallDesign.KRISHNA)
 class AuroraWallpaperService : BaseWallpaperService(WallDesign.AURORA)
 class AvengersWallpaperService : BaseWallpaperService(WallDesign.AVENGERS)
+class MosqueWallpaperService : BaseWallpaperService(WallDesign.MOSQUE)
+class DevWallpaperService : BaseWallpaperService(WallDesign.DEV)

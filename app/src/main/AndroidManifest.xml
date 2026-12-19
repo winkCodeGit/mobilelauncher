@@ -110,5 +110,37 @@
             android:exported="true"
             android:theme="@style/Theme.Launcher.Settings"
             android:label="Avengers Wallpaper" />
+
+        <service
+            android:name=".MosqueWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_mosque"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_mosque" />
+        </service>
+        <activity
+            android:name=".MosqueWallpaperSettings"
+            android:exported="true"
+            android:theme="@style/Theme.Launcher.Settings"
+            android:label="Noor Mosque Wallpaper" />
+
+        <service
+            android:name=".DevWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_dev"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_dev" />
+        </service>
+        <activity
+            android:name=".DevWallpaperSettings"
+            android:exported="true"
+            android:theme="@style/Theme.Launcher.Settings"
+            android:label="Dev Terminal Wallpaper" />
     </application>
 </manifest>
