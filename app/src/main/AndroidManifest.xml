@@ -141,6 +141,22 @@
             android:name=".DevWallpaperSettings"
             android:exported="true"
             android:theme="@style/Theme.Launcher.Settings"
-            android:label="Dev Terminal Wallpaper" />
+            android:label="AI Lab Wallpaper" />
+
+        <service
+            android:name=".RobotWallpaperService"
+            android:exported="true"
+            android:label="@string/wp_robot"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper_robot" />
+        </service>
+        <activity
+            android:name=".RobotWallpaperSettings"
+            android:exported="true"
+            android:theme="@style/Theme.Launcher.Settings"
+            android:label="Robot Soft Wallpaper" />
     </application>
 </manifest>

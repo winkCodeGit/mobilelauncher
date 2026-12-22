@@ -11,7 +11,9 @@
     <string name="wp_avengers">Avengers (live)</string>
     <string name="wallpaper_avengers_desc">Hero themes with a clock, mission card and spinning emblem</string>
     <string name="wp_mosque">Noor Mosque (live)</string>
-    <string name="wp_dev">Dev Terminal (live)</string>
-    <string name="wallpaper_dev_desc">Code editor, git graph, build terminal and status bar for software engineers</string>
+    <string name="wp_dev">AI Lab (live)</string>
+    <string name="wp_robot">Robot Soft (live)</string>
+    <string name="wallpaper_robot_desc">3D robot head with moods, vertical clock, battery buddy, dial and birthday counter</string>
+    <string name="wallpaper_dev_desc">AI code editor, neural network with loss curve and an assistant chat</string>
     <string name="wallpaper_mosque_desc">Mosque skyline, crescent moon, lanterns and Arabic calligraphy</string>
 </resources>

@@ -332,54 +332,86 @@ class SoftRenderer(var t: SoftTheme) {
 
     private fun drawRocket(cv: Canvas, millis: Long) {
         val u = (millis % 5600L) / 5600f
-        val px = 312f + 22f * u; val py = 205f - 185f * u                       // design coordinates, loops forever
+        val px = 304f + 39f * u; val py = 205f - 185f * u                       // design coordinates, loops forever
         val fade = min(u / 0.1f, (1f - u) / 0.15f).coerceIn(0f, 1f)
-        val red = 0xFF1B1F2B.toInt(); val redD = 0xFF0B0E16.toInt(); val navy = 0xFF0B0E22.toInt()
+        val navyD = 0xFF0B0E1C.toInt(); val blue = t.ne
         cv.saveLayerAlpha(null, (fade * 255).toInt())
-        cv.save(); cv.translate(x(px), y(py)); cv.scale(s * 1.4f, s * 1.4f); cv.rotate(8f)
+        cv.save(); cv.translate(x(px), y(py)); cv.scale(s * 1.4f, s * 1.4f); cv.rotate(12f)
 
-        // exhaust smoke: puffs spread and fade behind the rocket
-        for (i in 0 until 7) {
-            resetPaint(); p.color = t.s1; p.alpha = (140 - i * 19).coerceAtLeast(0)
-            p.maskFilter = BlurMaskFilter(2f, BlurMaskFilter.Blur.NORMAL)
-            cv.drawCircle(sin(i * 1.9f + millis / 280f) * (1f + i * 0.5f), 34f + i * 10f, 3f + i * 1.1f, p)
+        fun glowStroke(w: Float, color: Int, blur: Float = 1.6f, draw: () -> Unit) {
+            resetPaint(); p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = w * 2.2f; p.color = color; p.alpha = 110
+            p.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL); draw()
+            resetPaint(); p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = w; p.color = color; draw()
         }
-        // flame: soft glow, orange body, pale core, all flickering
+        // exhaust smoke
+        for (i in 0 until 4) {
+            resetPaint(); p.color = t.s1; p.alpha = (100 - i * 24).coerceAtLeast(0)
+            p.maskFilter = BlurMaskFilter(2f, BlurMaskFilter.Blur.NORMAL)
+            cv.drawCircle(sin(i * 1.9f + millis / 280f) * (1f + i * 0.5f), 36f + i * 11f, 3f + i * 1.1f, p)
+        }
+        // flame: glow, orange body, pale core, flickering, with sparkles drifting down
         val fl = 16f + 6f * sin(millis / 50f) + 2f * sin(millis / 23f)
-        resetPaint(); p.color = 0xFFFF9A3D.toInt(); p.alpha = 150; p.maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
-        cv.drawOval(RectF(-7f, 28f, 7f, 28f + fl * 1.5f), p)
-        resetPaint(); p.color = 0xFFFF8A2B.toInt()
-        cv.drawPath(Path().apply { moveTo(-5f, 28f); cubicTo(-6f, 28f + fl * 0.7f, -1f, 28f + fl * 1.3f, 0f, 28f + fl * 1.7f); cubicTo(1f, 28f + fl * 1.3f, 6f, 28f + fl * 0.7f, 5f, 28f); close() }, p)
+        resetPaint(); p.color = 0xFFFFA63D.toInt(); p.alpha = 150; p.maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
+        cv.drawOval(RectF(-7f, 29f, 7f, 29f + fl * 1.7f), p)
+        resetPaint(); p.color = 0xFFFF9A2B.toInt()
+        cv.drawPath(Path().apply { moveTo(-5.5f, 29f); cubicTo(-7f, 29f + fl * 0.8f, -1.5f, 29f + fl * 1.5f, 0f, 29f + fl * 2f); cubicTo(1.5f, 29f + fl * 1.5f, 7f, 29f + fl * 0.8f, 5.5f, 29f); close() }, p)
         resetPaint(); p.color = 0xFFFFE08A.toInt()
-        cv.drawPath(Path().apply { moveTo(-2.6f, 28f); cubicTo(-3f, 28f + fl * 0.5f, -0.5f, 28f + fl * 0.9f, 0f, 28f + fl); cubicTo(0.5f, 28f + fl * 0.9f, 3f, 28f + fl * 0.5f, 2.6f, 28f); close() }, p)
+        cv.drawPath(Path().apply { moveTo(-2.8f, 29f); cubicTo(-3.2f, 29f + fl * 0.6f, -0.6f, 29f + fl * 1.0f, 0f, 29f + fl * 1.2f); cubicTo(0.6f, 29f + fl * 1.0f, 3.2f, 29f + fl * 0.6f, 2.8f, 29f); close() }, p)
+        for (i in 0 until 4) {
+            val ph = ((millis + i * 260L) % 1100L) / 1100f
+            resetPaint(); p.color = 0xFFFFD36B.toInt(); p.alpha = (255 * sin(PI * ph)).toInt().coerceIn(0, 255)
+            cv.drawCircle(-9f + i * 5.5f + sin(i * 2f) * 2f, 38f + ph * 26f, 0.8f + (i % 2) * 0.5f, p)
+        }
 
-        // fins (swept) and engine bell
-        resetPaint(); p.color = red
-        cv.drawPath(Path().apply { moveTo(-9f, 6f); lineTo(-21f, 27f); lineTo(-21f, 34f); lineTo(-9f, 24f); close() }, p)
-        resetPaint(); p.color = redD
-        cv.drawPath(Path().apply { moveTo(9f, 6f); lineTo(21f, 27f); lineTo(21f, 34f); lineTo(9f, 24f); close() }, p)
-        resetPaint(); p.color = navy
-        cv.drawPath(Path().apply { moveTo(-5f, 22f); lineTo(5f, 22f); lineTo(7.5f, 29f); lineTo(-7.5f, 29f); close() }, p)
-        resetPaint(); p.color = 0xFF3A4060.toInt(); cv.drawRoundRect(RectF(-8f, 28f, 8f, 30f), 1f, 1f, p)
+        // orbit swoosh behind the hull
+        cv.save(); cv.rotate(-28f, 0f, -2f)
+        val orbit = RectF(-27f, -11.5f, 27f, 7.5f)
+        glowStroke(0.8f, blue, 2.2f) { cv.drawArc(orbit, 200f, 250f, false, p) }
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.7f; p.color = Color.WHITE; p.alpha = 230; p.strokeCap = Paint.Cap.ROUND
+        cv.drawArc(orbit, 200f, 250f, false, p)
+        cv.restore()
+        // twinkling four-point stars
+        fun star(cx: Float, cy: Float, r: Float, a: Int) {
+            resetPaint(); p.color = Color.WHITE; p.alpha = a.coerceIn(0, 255)
+            cv.drawPath(Path().apply { moveTo(cx, cy - r); quadTo(cx, cy, cx + r, cy); quadTo(cx, cy, cx, cy + r); quadTo(cx, cy, cx - r, cy); quadTo(cx, cy, cx, cy - r); close() }, p)
+        }
+        star(-21f, -20f, 2.6f, (140 + 115 * sin(millis / 380f)).toInt())
+        star(22f, -29f, 2.1f, (140 - 115 * sin(millis / 470f)).toInt())
+        star(24f, 14f, 1.8f, 170)
 
-        // hull: ogive silhouette, white-to-grey shading, red nose cone
+        // fins: dark navy with a neon edge
+        val finFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(-23f, 3f, -9f, 28f, 0xFF2A3150.toInt(), navyD, Shader.TileMode.CLAMP) }
+        cv.drawPath(Path().apply { moveTo(-9f, 3f); lineTo(-23f, 19f); lineTo(-23f, 28f); lineTo(-9f, 21f); close() }, finFill)
+        val finFill2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(23f, 3f, 9f, 28f, 0xFF2A3150.toInt(), navyD, Shader.TileMode.CLAMP) }
+        cv.drawPath(Path().apply { moveTo(9f, 3f); lineTo(23f, 19f); lineTo(23f, 28f); lineTo(9f, 21f); close() }, finFill2)
+        glowStroke(1f, blue) { cv.drawLine(-22f, 27f, -10f, 20.5f, p) }
+        glowStroke(1f, blue) { cv.drawLine(22f, 27f, 10f, 20.5f, p) }
+
+        // engine bell with a neon ring
+        resetPaint(); p.color = 0xFF0D1124.toInt()
+        cv.drawPath(Path().apply { moveTo(-6f, 22f); lineTo(6f, 22f); lineTo(8f, 29f); lineTo(-8f, 29f); close() }, p)
+        glowStroke(1f, blue) { cv.drawOval(RectF(-8f, 26.9f, 8f, 31.1f), p) }
+
+        // hull: ogive silhouette with a white body and a dark nose cone
         val hull = Path().apply { moveTo(0f, -38f); cubicTo(5f, -31f, 9f, -22f, 9f, -9f); lineTo(9f, 23f); lineTo(-9f, 23f); lineTo(-9f, -9f); cubicTo(-9f, -22f, -5f, -31f, 0f, -38f); close() }
-        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F3FA.toInt(), 0xFFB9BFD3.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFFFFFFFF.toInt(), 0xFFEEF1F8.toInt(), 0xFFA9B3CC.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         p.setShadowLayer(5f, 2f, 3f, t.s1); cv.drawPath(hull, p)
-        cv.save(); cv.clipRect(-12f, -40f, 12f, -16f)
-        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFF4A5064.toInt(), red, redD), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        cv.save(); cv.clipRect(-12f, -40f, 12f, -17f)
+        resetPaint(); p.shader = LinearGradient(-9f, 0f, 9f, 0f, intArrayOf(0xFF2C3354.toInt(), 0xFF12162A.toInt(), 0xFF05070F.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         cv.drawPath(hull, p); cv.restore()
-        // panel lines + stripe
-        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.8f; p.color = 0xFF9097AD.toInt(); p.alpha = 150
-        cv.drawLine(-9f, -16f, 9f, -16f, p); cv.drawLine(-9f, 8f, 9f, 8f, p); cv.drawLine(-9f, 16f, 9f, 16f, p)
-        resetPaint(); p.color = red; cv.drawRect(-9f, 18.5f, 9f, 21f, p)
+        glowStroke(0.9f, blue) { cv.drawPath(Path().apply { moveTo(-8.9f, -17.4f); quadTo(0f, -14.6f, 8.9f, -17.4f) }, p) }
+        // panel seams, slit and vent
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.5f; p.color = 0xFF9AA3BD.toInt(); p.alpha = 140
+        cv.drawPath(Path().apply { moveTo(-9f, -13f); quadTo(0f, -11f, 9f, -13f); moveTo(-9f, 5f); lineTo(9f, 5f); moveTo(-6f, 5f); lineTo(-6f, 16f); moveTo(6f, -13f); lineTo(6f, 5f) }, p)
+        resetPaint(); p.color = blue; p.alpha = 230; cv.drawRoundRect(RectF(-3.5f, 7.8f, 3.5f, 9.1f), 0.65f, 0.65f, p)
+        resetPaint(); p.color = 0xFF12172A.toInt(); cv.drawRoundRect(RectF(-8f, 14f, 8f, 16.8f), 1.2f, 1.2f, p)
 
-        // porthole: chrome ring, glass, reflection
-        resetPaint(); p.color = 0xFFC3C9DB.toInt(); cv.drawCircle(0f, -4f, 6.6f, p)
-        resetPaint(); p.shader = RadialGradient(-1.5f, -6f, 7f, t.dk2, navy, Shader.TileMode.CLAMP); cv.drawCircle(0f, -4f, 5.2f, p)
-        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = t.ne; cv.drawCircle(0f, -4f, 5.2f, p)
-        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = Color.WHITE; p.alpha = 190; p.strokeCap = Paint.Cap.ROUND
-        cv.drawArc(RectF(-3.6f, -7.6f, 3.6f, -0.4f), 200f, 60f, false, p)
+        // porthole: neon ring, deep-space glass with stars, reflection
+        glowStroke(1.7f, blue, 2f) { cv.drawCircle(0f, -5f, 7.4f, p) }
+        resetPaint(); p.shader = RadialGradient(-2.3f, -6.7f, 7.5f, 0xFF27346B.toInt(), 0xFF070A1C.toInt(), Shader.TileMode.CLAMP); cv.drawCircle(0f, -5f, 5.8f, p)
+        resetPaint(); p.color = 0xFFA8E6FF.toInt(); cv.drawCircle(-1.5f, -3f, 0.3f, p); cv.drawCircle(1.8f, -4.5f, 0.25f, p); cv.drawCircle(0.4f, -1.5f, 0.3f, p)
+        resetPaint(); p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = Color.WHITE; p.alpha = 150; p.strokeCap = Paint.Cap.ROUND
+        cv.drawArc(RectF(-4.6f, -9.6f, 4.6f, -0.4f), 205f, 65f, false, p)
         cv.restore(); cv.restore()
     }
 
@@ -781,9 +813,22 @@ class SoftRenderer(var t: SoftTheme) {
         val name = owner.trim()
         val greetFull = if (name.isEmpty()) greet.removeSuffix(", ") else greet
         val gw = textW(greetFull, 12f, lightIt) + (if (name.isEmpty()) 0f else textW(name, 12f, medium))
-        val gx = 100f - gw / 2f
-        txt(cv, greetFull, x(gx), y(211.5f), 12f, t.mu, lightIt)
-        if (name.isNotEmpty()) txt(cv, name, x(gx + textW(greetFull, 12f, lightIt)), y(211.5f), 12f, t.ink, medium)
+        val boxL = 14f; val boxW = 176f            // free space left of the timing pill
+        fun greetAt(gx: Float) {
+            txt(cv, greetFull, x(gx), y(211.5f), 12f, t.mu, lightIt)
+            if (name.isNotEmpty()) txt(cv, name, x(gx + textW(greetFull, 12f, lightIt)), y(211.5f), 12f, t.ink, medium)
+        }
+        if (gw <= boxW) greetAt(100f - gw / 2f)
+        else {
+            // long name: scroll the greeting inside the box instead of spilling out of it
+            val gap = 36f; val loop = gw + gap
+            val hold = 1500L; val run = (loop / 0.03f).toLong()   // 30 px/s, pause at the start of each lap
+            val c = millis % (hold + run)
+            val off = if (c < hold) 0f else (c - hold) * 0.03f
+            cv.save(); cv.clipRect(x(boxL), y(194f), x(boxL + boxW), y(220f))
+            greetAt(boxL - off); greetAt(boxL - off + loop)
+            cv.restore()
+        }
 
         // timing: share of the day gone, with an animated wave on top of the fill
         val pct = Math.round((h * 60 + m) / 14.4f)
@@ -819,7 +864,7 @@ class SoftRenderer(var t: SoftTheme) {
                 p.strokeWidth = w * s * mul; p.alpha = alpha; cv.drawLine(sx, sy, ex, ey, p)
             }
         }
-        val ms = (millis % 1000L) / 1000f
+        val ms = now.get(Calendar.MILLISECOND) / 1000f   // wall-clock ms, so the sweep never jumps back at a second boundary
         hand(((h % 12) * 30 + m / 2f), 0f, 30f, 5f, t.ne2)
         hand(m * 6f + sec / 10f, 0f, 46f, 3.2f, t.ne2)
         hand((sec + ms) * 6f, -8f, 50f, 1.2f, 0xFFFF6B8A.toInt())
